@@ -84,7 +84,9 @@ struct Ford
     double feet(int i) const { return std::max(-immersion(i), terrain(bodies[i].xy)); }
     bool swimming(int i) const { return terrain(bodies[i].xy) < -immersion(i); }
 
-    void move(int i, Point direction, double speed, double dt)
+    // Resolve the actual displacement before generating stride, yaw or waves.
+    template<class Resolve>
+    void moveWith(int i, Point direction, double speed, double dt, Resolve resolve)
     {
         auto& body = bodies[i];
         body.cooldown -= dt;
@@ -96,6 +98,7 @@ struct Ford
         Point dest = body.xy + direction * (std::min(speed, vmax) * dt / std::max(1.0, norm));
         dest.x = std::clamp(dest.x, -Limit + 1, Limit - 1);
         dest.y = std::clamp(dest.y, -Limit + 1, Limit - 1);
+        dest = resolve(body.xy, dest);
         const Point delta = dest - body.xy;
         if (delta.length() < 1e-6) return;
         body.xy = dest;
@@ -108,8 +111,14 @@ struct Ford
         }
     }
 
+    void move(int i, Point direction, double speed, double dt)
+    {
+        moveWith(i, direction, speed, dt, [](Point, Point to){return to;});
+    }
+
     // Commands are edges, movement is a level. Subdivide motion after a long frame.
-    void advance(Input in, double dt, double clockSpeed = 1.0)
+    template<class Motion>
+    void advanceWith(Input in, double dt, double clockSpeed, Motion integrate)
     {
         if (in.switchRole) { current = 1 - current; waiting = false; }
         if (in.toggleWait) waiting = !waiting;
@@ -123,6 +132,13 @@ struct Ford
             seconds += step;
             hour = std::fmod(hour + 24 * step * clockSpeed / DaySeconds, 24.0);
             for (auto& ring : ripples) ring.age = std::min(1.0, ring.age + step);
+            integrate(step);
+        }
+    }
+
+    void advance(Input in, double dt, double clockSpeed = 1.0)
+    {
+        advanceWith(in, dt, clockSpeed, [&](double step){
             move(current, in.direction, in.run ? 5.2 : 2.45, step);
             if (!waiting)
             {
@@ -131,7 +147,7 @@ struct Ford
                 const double speed = std::clamp((distance - 1.45) * 2.6, 0.0, 6.4);
                 move(1 - current, gap * (1.0 / std::max(1.0, distance)), speed, step);
             }
-        }
+        });
     }
 };
 }

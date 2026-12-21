@@ -18,7 +18,7 @@ const TAU=Math.PI*2;
 const clip=(v,l,h)=>Math.max(l,Math.min(v,h));
 const [yaw0,pitch0]=views[0];
 let wasm,frameImage,flags=0,paused=false,az=yaw0,pitch=pitch0,zoom=8.5;
-let analog={x:0,y:0},delayed,prevTime=0;
+let analog={x:0,y:0},delayed,prevTime=0,closeUp=0;
 let width,height,ratio=1,counter=0,work=0,first=true,pendingResize=false;
 const positions=[{},{}];
 function toast(text){
@@ -79,7 +79,7 @@ function visit(id,silent=false){
   if(!wasm||!views[id-1])return;
   const [yaw,elevation,distance,name]=views[id-1];
   release();flags=0;prevTime=0;
-  wasm.preset(id);az=yaw;pitch=elevation;zoom=distance;
+  wasm.preset(id);az=yaw;pitch=elevation;zoom=distance;closeUp=0;
   if(!silent)toast(name);
 }
 for(const [i,view] of views.entries()){
@@ -98,6 +98,15 @@ function action(key){
     case 'KeyC':flags|=2;toast(wasm.readState(2)?'Viandante':'San Bernardo');break;
     case 'KeyE':flags|=8;audio.whistle();toast('Richiamo');break;
     case 'KeyQ':flags|=4;toast(wasm.readState(3)?'Ti segue':'Ti aspetta qui');break;
+    case 'KeyG':
+      if(wasm.readState(2)){toast('Torna al viandante per dare il via libera');break}
+      flags|=16;toast(wasm.readState(53)?'Torna al fianco':'Esplorazione libera');break;
+    case 'KeyP':
+      if(wasm.readState(54)){flags|=32}
+      else if(wasm.readState(2))toast('Torna al viandante per la carezza');
+      else if(wasm.readState(6)<0||wasm.readState(12)<0)toast('Raggiungete la riva insieme');
+      else toast('Avvicinati al San Bernardo');
+      break;
     case 'KeyV':zoom=zoom<11?15:7.3;break;
     case 'KeyR':visit(1);break;
     case 'KeyH':{
@@ -115,7 +124,7 @@ function action(key){
     case 'KeyF':full();break;
   }
 }
-const bindings={audio:'KeyB',expand:'KeyF',carto:'KeyM',menu:'Escape',swap:'KeyC',call:'KeyE',hour:'KeyH',whistleBtn:'KeyE',pawBtn:'KeyC'};
+const bindings={roam:'KeyG',roamTouch:'KeyG',pat:'KeyP',patTouch:'KeyP',audio:'KeyB',expand:'KeyF',carto:'KeyM',menu:'Escape',swap:'KeyC',call:'KeyE',hour:'KeyH',whistleBtn:'KeyE',pawBtn:'KeyC'};
 for(const [id,key] of Object.entries(bindings))$(id).onclick=()=>action(key);
 $('reset').onclick=()=>{action('KeyR');panel.close()};
 $('wait').onclick=()=>{action('KeyQ');panel.close()};
@@ -168,7 +177,30 @@ function resize(){
   frameImage=null;
 }
 window.addEventListener('resize',()=>{pendingResize=true});
+const actions=['','Esplora','Annusa','Aspetta','Torna al richiamo','Si scrolla','Carezza','Nuota'];
+let lastDogUI='';
+function dogHud(){
+  const dogControl=wasm.readState(2),mode=wasm.readState(52);
+  const free=wasm.readState(53),canPet=wasm.readState(54);
+  const dist=Math.hypot(positions[1].x-positions[0].x,positions[1].y-positions[0].y);
+  const metres=dist>5?Math.round(dist):0;
+  const code=[dogControl,mode,free,canPet,metres].join('/');
+  if(code===lastDogUI)return;
+  lastDogUI=code;
+  const other=dogControl?'Viandante':'San Bernardo';
+  let status=actions[mode];
+  if(dogControl&&(mode===3||mode===4))status=other+' · '+status;
+  else if(dogControl&&!status)status='San Bernardo';
+  if(metres)status=(status||other)+' · '+metres+' m';
+  $('companion').hidden=!status;
+  $('companion').querySelector('span').textContent=status;
+  $('roam').hidden=$('roamTouch').hidden=!!dogControl;
+  $('roam').title=free?'Fai tornare il cane al tuo fianco':'Lascia esplorare il cane';
+  $('roam').querySelector('span').textContent=$('roamTouch').textContent=free?'Al fianco':'Esplora';
+  $('pat').hidden=$('patTouch').hidden=!canPet;
+}
 function hud(){
+  dogHud();
   const h=wasm.readState(1),p=positions[wasm.readState(2)];
   const label=p.x>30&&p.x<74&&p.y>13&&p.y<38?'Borgo di rame':p.x>58&&Math.abs(p.y)<40?'Lago di luce':Math.abs(p.y)>32?'Il bosco':wasm.bank(p.x,p.y)<1?'Il fiume':Math.hypot(p.x,p.y)<24?'Il guado':'La radura';
   if($('place').textContent!==label)$('place').textContent=label;
@@ -192,13 +224,16 @@ function tick(now){
     wasm.step(x,y,flags|Number(sprint),dt,keys.has('KeyT')?180:1);flags=0;
     sample();audio.update(wasm,positions,wasm.readState(2),az);
     const framing=innerWidth<innerHeight?Math.min(1.37,Math.sqrt(.83*innerHeight/innerWidth)):1;
-    const distance=zoom*Math.max(1,framing);
+    const pet=wasm.readState(52)===6;
+    closeUp+=((pet?1:0)-closeUp)*(1-Math.exp(-dt*3.1));
+    const distance=(zoom+(Math.min(zoom,4.35)-zoom)*closeUp)*Math.max(1,framing);
+    const tilt=pitch+(-.235-pitch)*closeUp;
     if(renderGPU){
-      try{renderGPU(width,height,az,pitch,distance,dt)}
+      try{renderGPU(width,height,az,tilt,distance,dt)}
       catch(e){fallback(e);resize()}
     }
     if(!renderGPU){
-      const ptr=wasm.frame(width,height,az,pitch,distance,dt);
+      const ptr=wasm.frame(width,height,az,tilt,distance,dt);
       if(!ptr)throw Error('Dimensione non valida');
       if(!frameImage)frameImage=new ImageData(new Uint8ClampedArray(wasm.memory.buffer,ptr,width*height*4),width,height);
       ctx.putImageData(frameImage,0,0);

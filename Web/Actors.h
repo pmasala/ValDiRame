@@ -41,6 +41,20 @@ struct Rig {
             else copy(ring,ring+sides,last);
         }
     }
+    // A tapered limb assembled around its two moving joint centres.
+    void link(Color color,V a,V b,float radius)const{
+        V d=b-a,m=(a+b)*.5f;
+        float len=sqrtf(dot(d,d));
+        if(len<.002f)return;
+        float yaw=atan2f(F.y,F.x)+atan2f(d.y,d.x);
+        Rig bone(pos(m.x,m.y,m.z),yaw);
+        bone.ball(color,{0,0,0},{radius,radius,len*.54f+radius*.31f},
+                  atan2f(hypotf(d.x,d.y),d.z),8);
+    }
+    float floorOffset(float x,float y)const{
+        V p=pos(x,y,0);
+        return clamp(ground(p.x,p.y)-anchor.z,-.12f,.12f);
+    }
     void shadow(float r,float ry)const{
         if(gpu||anchor.z<0)return;
         for(int i=0;i<15;++i){
@@ -53,26 +67,56 @@ struct Rig {
         }
     }
 };
-void traveller(const Rig& r,float stride,float move,bool swim){
+// A foot travels backwards at stance speed, then rises and swings forwards.
+// Phase follows travelled distance, so leaning on a wall cannot cycle the feet.
+struct Step { float reach,rise; };
+Step plant(float angle,float halfStride,float lift){
+    float p=angle/TwoPi;p-=floorf(p);
+    if(p<.5f)return {halfStride*(1-4*p),0};
+    float u=2*p-1;
+    return {halfStride*(2*smooth(u)-1),lift*sinf(u*Pi)};
+}
+void traveller(const Rig& r,float stride,float move,float swim){
+    const float run=partner.run[0],pet=partner.stroke;
     const float step=sinf(stride)*move;
-    const float bob=.03f*move*fabsf(step)+.009f*sinf(t*2.7f);
+    const float bob=.009f*sinf(t*2.7f)+(.032f+.027f*run)*move*abs(step)
+        +swim*.033f*sinf(t*5)-.071f*pet;
     r.shadow(.63f,.37f);
     for(int i:{-1,1}){
-        const float f=step*i;
-        r.ball(0x352532,{.11f*f,.112f*i,.58f+bob},{.102f,.093f,.27f},-.4f*f);
-        r.ball(0x4e2e25,{.22f*f-.04f,.116f*i,.245f+.05f*abs(step)},{.095f,.094f,.208f},-.22f*f);
-        r.ball(0x37232a,{.22f*f,.116f*i,.09f+.078f*abs(step)},{.157f,.095f,.085f});
-        r.ball(0x385053,{-.105f*f,.228f*i,1.05f+bob},{.093f,.093f,.32f},.41f*f);
-        r.ball(0xc18162,{-.231f*f,.24f*i,.793f+bob},{.066f,.067f,.087f});
+        float phase=stride+(i>0?Pi:0);
+        auto foot=plant(phase,.37f+run*.094f,.132f+.085f*run);
+        float x=move*foot.reach-.04f,y=.121f*i;
+        float z=.087f+move*foot.rise+(1-swim)*r.floorOffset(x,y);
+        V ankle{x-swim*.37f,y,z+swim*(.42f+.18f*step*i)};
+        V hip{0,.112f*i,.841f+bob};
+        V knee=(hip+ankle)*.5f+V{.066f+.58f*foot.rise*move+pet*.105f,0,.033f};
+        r.link(0x352532,hip,knee,.108f);
+        r.link(0x542e25,knee,ankle,.092f);
+        r.ball(0x37232a,ankle+V{.066f,0,0},{.163f,.098f,.087f},-.14f*move*foot.rise);
+        float swing=-cosf(phase)*move;
+        V shoulder{.012f,.224f*i,1.255f+bob};
+        V elbow{-.052f+.208f*swing,(.28f+.175f*swim)*i,1.026f+bob+run*.12f};
+        V hand{.066f+.338f*swing+run*.113f,.269f*i,.826f+bob+run*.25f};
+        float paddle=phase+.6f;
+        V waterHand{.315f+.30f*cosf(paddle),(.33f+.28f*sinf(paddle))*i,1.064f+.138f*sinf(paddle)};
+        hand=hand+(waterHand-hand)*swim;
+        if(i>0){
+            V pat{.522f+.093f*sinf(t*8.6f),.058f,1.146f+.056f*cosf(t*8.6f)};
+            elbow=elbow+(V{.256f,.256f,1.103f}-elbow)*pet;
+            hand=hand+(pat-hand)*pet;
+        }
+        r.link(0x33474e,shoulder,elbow,.092f);
+        r.link(0x466365,elbow,hand,.079f);
+        r.ball(0xcf8e63,hand,{.073f,.072f,.084f});
     }
-    r.ball(0x3c5456,{0,0,1.03f+bob},{.201f,.257f,.39f},swim?.46f:.06f);
+    r.ball(0x3c5456,{0,0,1.03f+bob},{.201f,.257f,.39f},swim*.38f+.06f+run*.10f+pet*.14f);
     r.ball(0x492f25,{0,0,.858f+bob},{.221f,.248f,.088f});
     // Wind and gait disturb the hem independently.
     auto cape=[&](int j,int i){
         float a=(i-6)*.238f,f=j*.5f;
-        return r.pos(-cosf(a)*(.218f+.18f*f)+.046f*sinf(i*3.f+t*2)*f,
+        return r.pos(-cosf(a)*(.218f+(.18f+.15f*run+.18f*swim)*f)+.046f*sinf(i*3.f+t*2)*f,
             (.29f+.12f*f)*sinf(a)+.045f*sinf(wind)*f,
-            1.335f+bob-f*(.75f-.045f*sinf(i*2.f+t*2)-.08f*abs(a)));
+            1.335f+bob-f*(.75f-.105f*run-.20f*swim-.045f*sinf(i*2.f+t*2)-.08f*abs(a)));
     };
     for(int i=0;i<12;i++)for(int j=0;j<2;j++){
         Color cloth=mix(0x8c321f,0xc3572f,noise(i,5)*.81f);
@@ -85,6 +129,14 @@ void traveller(const Rig& r,float stride,float move,bool swim){
     r.ball(0x7d8c70,{-.376f,0,1.262f+bob},{.091f,.246f,.091f});
     for(int i:{-1,1})r.ball(0x583524,{-.376f,.126f*i,1.262f+bob},{.098f,.025f,.098f});
     r.ball(0xea792b,{0,0,1.36f+bob},{.216f,.261f,.115f});
+    // A loose copper scarf draws a short, delayed arc behind the shoulder.
+    V knot{-.065f,-.21f,1.34f+bob};
+    V tip{-.46f-.23f*run,-.28f+.09f*sinf(wind),1.19f+bob+.095f*sinf(wind+.4f)+.13f*run};
+    V mid=(knot+tip)*.5f+V{0,-.045f,.055f*cosf(wind)};
+    auto scarf=[&](V k){return r.pos(k.x,k.y,k.z);};
+    V fold{0,0,.072f};
+    quad(scarf(knot),scarf(mid),scarf(mid+fold),scarf(knot+fold),lit(0xe8752d));
+    quad(scarf(mid),scarf(tip),scarf(tip+fold*.75f),scarf(mid+fold),lit(0xc45623));
     r.ball(0x40252a,{-.02f,0,1.53f+bob},{.191f,.194f,.21f});
     r.ball(0xf2b27a,{.092f,0,1.534f+bob},{.14f,.155f,.148f});
     for(int s:{-1,1})r.ball(0x391b19,{.217f,.066f*s,1.545f+bob},{.014f,.017f,.023f});
@@ -93,33 +145,84 @@ void traveller(const Rig& r,float stride,float move,bool swim){
     r.ball(0x463031,{-.01f,0,1.724f+bob},{.245f,.224f,.046f},-.08f);
     r.ball(0xdbae67,{-.173f,.17f,1.889f+bob},{.039f,.022f,.183f},-.67f);
 }
-void bernard(const Rig& r,float stride,float move){
-    const float bob=.023f*abs(sinf(stride))*move;
-    const float nod=bob+.018f*cosf(t*2);
+void bernard(const Rig& r,float stride,float move,float swim){
+    float run=partner.run[1],sniff=partner.nose,pet=partner.stroke;
+    float alert=partner.attention,wet=partner.wet;
+    float shake=sinf(Pi*partner.shake/1.05f);
+    float wriggle=shake*sinf(t*35.f);
+    float breath=(.012f+.006f*alert)*sinf(t*2.92f);
+    float bob=(.021f+.034f*run)*abs(sinf(stride))*move+.041f*swim*sinf(t*5.7f);
+    float roll=.027f*move*sinf(stride)+.064f*wriggle;
+    float tilt=(r.floorOffset(.36f,0)-r.floorOffset(-.36f,0))*(1-swim);
+    auto fur=[&](Color color){return color*(1-.28f*wet);};
     r.shadow(.83f,.34f);
     for(int s:{-1,1})for(int a:{-1,1}){
-        float phase=move*sinf(stride)*a*s;
-        float knee=.138f*phase;
-        r.ball(a>0?0xf9e6c6:0x985032,{a*.327f+knee*.47f,.142f*s,.38f+bob},{.117f,.09f,.211f},-.36f*phase);
-        r.ball(0xffefd5,{a*.327f+knee,.142f*s,.206f+.025f*abs(phase)},{.075f,.076f,.177f},-.32f*phase);
-        r.ball(0xffefd5,{a*.327f+knee+.05f,.142f*s,.072f+.054f*abs(phase)},{.113f,.087f,.076f});
+        float phase=stride+(a*s<0?Pi:0)+(a<0?.42f*(1-run):0);
+        auto paw=plant(phase,.244f+.123f*run,.104f+.084f*run);
+        float x=a*.318f+move*paw.reach,y=s*.143f;
+        float z=.066f+move*paw.rise+(1-swim)*r.floorOffset(x,y);
+        V foot{x+.036f,y,z};
+        V paddle{a*.329f+.143f*cosf(phase),.178f*s,.256f+.161f*sinf(phase)};
+        foot=foot+(paddle-foot)*swim;
+        V shoulder{a*.326f,y,.558f+bob+.48f*a*tilt+.026f*s*wriggle};
+        V joint=(shoulder+foot)*.5f+V{a*(.042f+.076f*move*sinf(phase)),0,.041f};
+        r.link(fur(a>0?0xf9e6c6:0x985032),shoulder,joint,.118f);
+        r.link(fur(0xffefd5),joint,foot,.078f);
+        r.ball(fur(0xffefd5),foot,{.116f,.091f,.074f},.12f*move*sinf(phase));
     }
-    r.ball(0xe4c6a9,{0,0,.541f+bob},{.539f,.235f,.243f});
-    r.ball(0xb45829,{-.085f,0,.593f+bob},{.493f,.246f,.233f});
-    r.ball(0x7c391e,{-.239f,.029f,.69f+bob},{.292f,.219f,.149f});
-    r.ball(0xfff3d9,{.317f,0,.645f+nod},{.244f,.263f,.326f},.27f);
-    r.ball(0xaa3019,{.425f,0,.814f+nod},{.223f,.246f,.097f},.23f);
-    r.ball(0xffe6be,{.536f,0,.938f+nod},{.248f,.22f,.211f});
+    r.ball(fur(0xe4c6a9),{0,roll,.543f+bob},{.537f,.24f,.242f+breath},-tilt);
+    r.ball(fur(0xb45829),{-.085f,roll,.602f+bob},{.504f,.247f,.236f+breath},-tilt);
+    r.ball(fur(0x7c391e),{-.234f,roll+.029f,.69f+bob-.3f*tilt},{.30f,.22f,.154f},-tilt);
+    float nod=bob+breath+.4f*tilt+.015f*move*sinf(stride+.3f);
+    r.ball(fur(0xfff3d9),{.317f,roll,.632f+nod-.062f*sniff},{.251f,.272f,.323f},.29f+.86f*sniff);
+    r.ball(0xa32b15,{.435f,roll,.785f+nod-.194f*sniff},{.234f,.256f,.093f},.26f+.72f*sniff);
+    // Rotate the mask, muzzle and ears as a single head around the neck.
+    float turn=.13f*sinf(t*1.46f)*(1-move)+.17f*sniff*cosf(t*5.7f)+.39f*wriggle;
+    turn*=1-pet;
+    V pivot=r.pos(.546f+sniff*.20f,roll+.23f*turn,.953f+nod-.563f*sniff+.053f*alert+
+                    .036f*pet*sinf(8.6f*t)+.014f*sniff*cosf(t*13));
+    Rig head(pivot,atan2f(r.F.y,r.F.x)+turn);
+    head.ball(fur(0xffe6be),{0,0,0},{.251f,.231f,.229f});
+    head.ball(fur(0xffeed3),{.174f,0,.097f},{.089f,.053f,.138f},-.22f,8);
+    head.ball(0xd79c3e,{.028f,0,-.338f-.018f*sinf(stride)},{.025f,.055f,.066f},-.17f,8);
+    float blink=(fmodf(t+.1f,4.7f)>.12f&&fmodf(t+.1f,4.7f)<.24f)?.12f:1.f;
+    float low=.13f*sniff;
     for(int s:{-1,1}){
-        r.ball(0x542a21,{.572f,.124f*s,.981f+nod},{.19f,.126f,.168f});
-        r.ball(0x372321,{.434f,.209f*s,.91f+nod},{.104f,.079f,.194f},.3f);
-        r.ball(0x151010,{.745f,.112f*s,.981f+nod},{.03f,.031f,.035f});
-        r.ball(0xfff4dd,{.727f,.061f*s,.87f+nod},{.139f,.096f,.106f});
+        head.ball(fur(0x642e20),{.029f,.124f*s,.044f},{.192f,.13f,.176f});
+        float flap=.043f*move*sinf(stride-.47f)+.024f*alert+shake*.08f*sinf(t*34+s);
+        head.ball(fur(0x39211d),{-.11f-.062f*run,(.218f+.043f*shake)*s,-.039f+flap},
+                  {.112f,.087f,.203f},.33f+.44f*run+flap*3);
+        head.ball(0x1c1513,{.208f,.171f*s,.048f-.5f*low},{.033f,.033f,.039f*blink});
+        if(blink>.5f)head.ball(0xffeecf,{.229f,.193f*s,.061f-.5f*low},{.011f,.011f,.011f},0,6);
+        head.ball(fur(0xfff4dd),{.196f,.064f*s,-.067f-low},{.148f,.103f,.116f});
     }
-    r.ball(0x201c1a,{.842f,0,.907f+nod},{.058f,.088f,.061f});
-    const float wag=.28f*sinf(t*3.85f);
-    for(int j=0;j<=7;++j)
-        r.ball(j<5?0xc47740:0xfff1d4,{-.48f-j*.058f,j*.137f*wag,.657f+bob-.145f*sinf(j*.52f)+j*.014f},{.104f,.074f,.074f},0,7);
+    head.ball(0x251d1c,{.302f,0,-.03f-low},{.068f,.088f,.061f});
+    head.ball(0x58312c,{.208f,0,-.158f-low},{.111f,.12f,.043f});
+    head.ball(0xc97773,{.263f,0,-.183f+.009f*cosf(t*13)-low+.062f*sniff},
+              {.055f,.065f,.049f+.036f*run},-.31f,8);
+    // A heavy plume lags behind the body. The tip responds last to a call.
+    V previous{-.384f,0,.665f+bob};
+    for(int j=0;j<7;j++){
+        float f=(j+1)/7.f;
+        float wag=(.127f+.163f*alert+.092f*pet)*lerp1(sinf(t*4.6f-f*.86f),sinf(t*8.8f-f*.86f),alert);
+        V next{-.419f-.493f*f,roll*(1-f)+f*wag,.668f+bob-.15f*sinf(f*Pi)+
+               f*(.132f+.076f*alert-.23f*sniff-.126f*swim-.066f*run)};
+        r.link(fur(j<4?0xbb6935:0xfff4db),previous,next,.085f-.026f*f);
+        previous=next;
+    }
+    // Droplets follow short ballistic arcs, never the rotating camera.
+    if(shake>.01f||swim>.15f){
+        for(int i=0;i<34;i++){
+            float phase=t*2.85f+noise(i,14);
+            float age=phase-floorf(phase),power=shake>.01f?shake:swim*move*.42f;
+            float radius=.019f*power*(1-age);
+            if(radius<.002f)continue;
+            float side=(i%2?1.f:-1.f)*(.26f+age*power*(.61f+.56f*noise(i,3)));
+            V p=r.pos(noise(i,5)-.36f,side,.61f+power*age*(2.45f-2.8f*age));
+            V right=cam.right*radius,up=cam.up*(radius*1.38f);
+            tri(p-right,p+right,p+up,lit(0xd0e7e5));
+        }
+    }
 }
 void wildlife(const rame::Ford& world){
     for(int j=0;j<10;j++){

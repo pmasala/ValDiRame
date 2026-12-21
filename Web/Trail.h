@@ -1,0 +1,166 @@
+#pragma once
+#include "Ford.h"
+#include <cstdint>
+
+// A metre grid is used only for planning. Actual motion, collision tests and
+// corner shortcuts operate continuously on the same trunk and facade shapes.
+namespace trail {
+using rame::Point;
+inline double dot(Point a,Point b){return a.x*b.x+a.y*b.y;}
+inline Point unit(Point a){double n=a.length();return n>1e-8?a*(1/n):Point{};}
+inline Point forward(double yaw){return {std::cos(yaw),std::sin(yaw)};}
+inline Point left(Point p){return {-p.y,p.x};}
+inline double angle(Point a){return std::atan2(a.y,a.x);}
+
+struct Obstacle {
+    Point p;
+    double x,y; // y=0 for circular trunks, otherwise padded half extents
+    bool hits(Point from, Point to, double margin=0) const {
+        Point a=from-p, b=to-p;
+        double rx=x+margin, ry=(y?y:x)+margin;
+        if(std::min(a.x,b.x)>rx||std::max(a.x,b.x)<-rx||
+           std::min(a.y,b.y)>ry||std::max(a.y,b.y)<-ry)return false;
+        Point d=b-a;
+        if(!y){
+            double n=dot(d,d);
+            Point closest=a+d*(n>1e-12?std::clamp(-dot(a,d)/n,0.,1.):0);
+            return dot(closest,closest)<=rx*rx;
+        }
+        // Segment/rectangle separating axis. Axis-aligned bounds tested above.
+        return std::abs(d.y*a.x-d.x*a.y)<=rx*std::abs(d.y)+ry*std::abs(d.x);
+    }
+    Point normal(Point a)const{
+        Point d=a-p;
+        if(!y)return unit(d);
+        if(std::abs(d.x)-x>std::abs(d.y)-y)return {d.x>0?1.:-1.,0};
+        return {0,d.y>0?1.:-1.};
+    }
+};
+
+struct Map {
+    static constexpr int Edge=124, Side=Edge*2+1, Count=Side*Side;
+    static constexpr int dx[]={1,0,-1,0,1,-1,-1,1};
+    static constexpr int dy[]={0,1,0,-1,1,1,-1,-1};
+    static int index(int x,int y){return (y+Edge)*Side+x+Edge;}
+    static Point pos(int i){return {double(i%Side-Edge),double(i/Side-Edge)};}
+    static bool inside(Point p){return std::abs(p.x)<=Edge&&std::abs(p.y)<=Edge;}
+    Obstacle obstacles[880];
+    int count=0;
+    uint8_t links[Count];
+    float cost[Count];
+    const Obstacle* hit(Point a,Point b,double margin=0)const{
+        for(int i=0;i<count;i++)if(obstacles[i].hits(a,b,margin))return &obstacles[i];
+        return nullptr;
+    }
+    bool clear(Point a,Point b)const{return inside(b)&&!hit(a,b);}
+    void init(){
+        count=0;
+        for(int i=0;i<Count;i++){
+            Point p=pos(i);
+            links[i]=0;
+            for(int j=0;j<8;j++)
+                if(inside({p.x+dx[j],p.y+dy[j]}))links[i]|=1<<j;
+            // Crossing deeper, slower water is allowed but costs more.
+            cost[i]=float(1+std::clamp(-rame::terrain(p)*.64,0.,1.15));
+        }
+    }
+    void add(Obstacle o){
+        obstacles[count++]=o;
+        int range=int(std::max(o.x,o.y))+3;
+        for(int y=int(o.p.y)-range;y<=int(o.p.y)+range;y++)
+        for(int x=int(o.p.x)-range;x<=int(o.p.x)+range;x++){
+            Point a{double(x),double(y)};
+            if(!inside(a))continue;
+            int k=index(x,y);
+            for(int j=0;j<8;j++)
+                if(o.hits(a,{a.x+dx[j],a.y+dy[j]},.10))links[k]&=~(1<<j);
+        }
+    }
+    // A sliding attempt is accepted only if it clears every collider and
+    // stays within the requested distance, including at the map boundary.
+    Point slide(Point from,Point to,Point other)const{
+        const Obstacle peer{other,.94,0};
+        for(int j=0;j<3;j++){
+            auto block=hit(from,to);
+            if(!block&&peer.hits(from,to))block=&peer;
+            if(!block)return to;
+            Point n=block->normal(from),d=to-from;
+            to=from+d-n*std::min(0.,dot(n,d));
+            to.x=std::clamp(to.x,-124.,124.);to.y=std::clamp(to.y,-124.,124.);
+        }
+        return from;
+    }
+    int connect(Point p)const{
+        int node=-1;
+        double best=1e9;
+        for(int r=1;r<=4&&node<0;r++){
+            for(int y=int(std::round(p.y))-r;y<=int(std::round(p.y))+r;y++)
+            for(int x=int(std::round(p.x))-r;x<=int(std::round(p.x))+r;x++){
+                Point q{double(x),double(y)};
+                if(!inside(q)||!links[index(x,y)])continue;
+                double d=dot(q-p,q-p);
+                if(d<best&&clear(p,q)){node=index(x,y);best=d;}
+            }
+        }
+        return node;
+    }
+};
+
+// Fixed-capacity A* with decrease-key. Each cell has at most one open entry.
+// Only one actor needs a path at a time, so the two roles share this scratch.
+struct Search {
+    struct Node {float g,f;int parent,slot;};
+    Node nodes[Map::Count];
+    int heap[Map::Count],used=0;
+    void put(int slot,int cell){heap[slot]=cell;nodes[cell].slot=slot;}
+    void up(int i,int cell){
+        while(i>0){
+            int p=(i-1)/2;
+            if(nodes[heap[p]].f<=nodes[cell].f)break;
+            put(i,heap[p]);i=p;
+        }
+        put(i,cell);
+    }
+    int pop(){
+        int k=heap[0],last=heap[--used];
+        nodes[k].slot=-2;
+        if(!used)return k;
+        int i=0;
+        while(2*i+1<used){
+            int j=2*i+1;
+            if(j+1<used&&nodes[heap[j+1]].f<nodes[heap[j]].f)j++;
+            if(nodes[heap[j]].f>=nodes[last].f)break;
+            put(i,heap[j]);i=j;
+        }
+        put(i,last);return k;
+    }
+    Point waypoint(const Map& map,Point start,Point goal){
+        int src=map.connect(start),dst=map.connect(goal);
+        if(src<0||dst<0)return start;
+        for(auto& n:nodes)n.slot=-1;
+        used=1;nodes[src]={0,0,-1,0};heap[0]=src;
+        Point finish=Map::pos(dst);
+        while(used){
+            int k=pop();
+            if(k==dst){
+                // Pull the path taut, keeping a little clearance at corners.
+                for(int q=k;q>=0;q=nodes[q].parent){
+                    auto next=Map::pos(q);
+                    if(!map.hit(start,next,.025))return next;
+                }
+                return Map::pos(src);
+            }
+            for(int j=0;j<8;j++){
+                if(!(map.links[k]&(1<<j)))continue;
+                int q=k+Map::dx[j]+Map::dy[j]*Map::Side;
+                auto& n=nodes[q];if(n.slot==-2)continue;
+                float g=nodes[k].g+(j<4?1.f:1.414214f)*.5f*(map.cost[q]+map.cost[k]);
+                if(n.slot>=0&&n.g<=g)continue;
+                n.g=g;n.parent=k;n.f=g+float((Map::pos(q)-finish).length());
+                up(n.slot<0?used++:n.slot,q);
+            }
+        }
+        return start;
+    }
+};
+}

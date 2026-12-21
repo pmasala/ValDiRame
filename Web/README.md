@@ -19,9 +19,18 @@ Apri la pausa o usa i tasti numerici della fila superiore. La destinazione riavv
 
 Il parametro `?vista=3` apre direttamente il guado. Per confrontare il percorso software usa `?vista=3&renderer=cpu`. In pausa leggi la modalità, la risoluzione interna e gli fps stimati dopo il primo intervallo di misura. La risoluzione varia in funzione dei tempi dei fotogrammi. La velocità di rendering non modifica il periodo nominale del giorno, pari a un'ora reale.
 
+## Il San Bernardo
+
+Con **G** o **Esplora** il cane sceglie punti asciutti ai lati del sentiero e si ferma ad annusare. Se ti allontani, recupera terreno. Premi di nuovo **G** per tenerlo al fianco. **E** interrompe sia l'esplorazione sia l'attesa e richiama il compagno. **Q** alterna attesa e seguito. **C** scambia i ruoli lasciando entrambi sul posto.
+
+Il comando **P** o **Carezza** è disponibile quando guidi il viandante, entrambi avete i piedi fuori dall'acqua, la distanza è al massimo di 2,15 m e il passaggio è libero. Se il cane si sta scrollando, attendi che abbia finito. La visuale si avvicina al gesto e si riallarga da sola. Puoi interrompere la carezza muovendoti. Premi **B** per sentire il fischio, i passi, il cane che annusa e l'acqua che si scrolla di dosso.
+
 ## Struttura
 
-- [ford.cpp](ford.cpp) usa direttamente [Ford.h](../Source/ValDiRame/Private/Ford.h) per il movimento dei due protagonisti, le onde generate dai passi, la quota dell'acqua e l'orologio. I vincoli per tronchi e case del mondo web si applicano al personaggio controllato.
+- [ford.cpp](ford.cpp) usa [Ford.h](../Source/ValDiRame/Private/Ford.h) per il terreno, l'acqua, l'orologio e l'avanzamento a piccoli passi. Nel gioco web entrambi i protagonisti risolvono le collisioni prima di aggiornare l'andatura e generare onde. Unreal mantiene il movimento preesistente.
+- [Trail.h](Trail.h) ricava cerchi per i tronchi e rettangoli per le case dalla stessa scena usata per il disegno. Quando la linea diretta è ostruita, A* cerca una deviazione su una griglia di 249 × 249 punti a un metro di distanza. Ogni scorciatoia e ogni spostamento vengono controllati lungo il segmento. I due centri restano ad almeno 94 cm. Gli ingombri semplificati consentono ancora contatti visivi di arti e accessori.
+- [Companion.h](Companion.h) gestisce destinazioni, accelerazione, frenata e interazioni. Se conviene, il cane devia verso il guado vicino. In acqua profonda entrambi possono nuotare. Le pose di [Actors.h](Actors.h) dipendono da distanza percorsa, velocità, quota e stato. Le transizioni fra passo, corsa e nuoto sono graduali.
+- In `step` i bit di valore 16 e 32 richiedono esplorazione e carezza. Gli indici 52–56 di `readState` espongono azione, esplorazione libera, disponibilità della carezza, numero di scrollate e ricerche A*. Gli indici 57–61 misurano il gesto di annusare, la carezza, il pelo bagnato e l'intensità del nuoto dei due protagonisti. Gli ultimi due, 62 e 63, indicano le velocità in m/s.
 - [Raster.h](Raster.h) proietta le coordinate in metri sul piano immagine e verifica la visibilità di ogni pixel con un buffer di profondità. [Landscape.h](Landscape.h), [Actors.h](Actors.h) e [View.h](View.h) costruiscono il paesaggio e gli attori, calcolano luce e acqua e seguono il personaggio selezionato.
 - [botany.js](../docs/botany.js) genera localmente le pennellate degli alberi e dei prati. [gioco.js](../docs/gioco.js) gestisce comandi, tempo, qualità adattiva, interfaccia e aggiornamento della tela HTML. [suoni.js](../docs/suoni.js) sintetizza l'ambiente in Web Audio dopo l'attivazione esplicita.
 - [gpu.js](../docs/gpu.js) legge la griglia e la vegetazione una volta. Per ogni fotogramma WebAssembly aggiorna le pose e i triangoli mobili, i colori, la camera e la luce. Le funzioni `gpuFrame` e `frame` seguono la stessa simulazione. Il massimo di 65.536 vertici riguarda lo stream dinamico, separato da terreno e piante.
@@ -39,6 +48,8 @@ bash Tests/check.sh
 ```
 
 Per indicare un'altra posizione dell'eseguibile usa `ZIG=/percorso/zig bash Web/build.sh`. Il primo comando rigenera `docs/ford.wasm` per wasm32-wasi in modalità reactor, con zero importazioni esterne. Includi il modulo aggiornato insieme alle modifiche C++. Con Node 24, il test verifica simulazione, fotogrammi, dimensioni, dati delle istanze e ripetibilità dei triangoli dopo un cambio di ruolo. Non compila gli shader. Per validare WebGL 2 su un PC, controlla il nome del renderer in pausa, percorri le quattro viste, ripeti il guado con C e verifica le transizioni fra le ore con H. Ripeti con `?renderer=cpu`. La prova in browser serve anche per texture, comandi, controlli touch e audio.
+
+[TrailTests.cpp](../Tests/TrailTests.cpp) verifica il contatto con pareti e tronchi, lo scorrimento, le deviazioni, una zona chiusa, la scelta del guado e i passi bloccati. [companion.mjs](companion.mjs) viene eseguito da `node Web/check.mjs` sul modulo distribuito. Prova anche 240 richiami in tre zone con entrambi i ruoli, controllando a 60 Hz gli spostamenti, le distanze e la posizione rispetto agli ostacoli. Per ripetere a mano una prova, premi **4**, lascia il compagno in attesa con **Q**, gira intorno a una casa, fermati e richiamalo con **E**. Ripeti dopo **C**.
 
 ## Distribuzione
 

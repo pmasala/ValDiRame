@@ -1,7 +1,7 @@
 // Local synthesis. The sound stage follows the same positions as the camera.
 export function soundscape(){
   let ctx,volume,river,air,listener,buffer,enabled=false;
-  let chirp=0,bell=0,steps=[0,0],paused=false;
+  let chirp=0,bell=0,steps=[0,0],paused=false,shakeCount=0,nextSniff=0;
   function channel(level,pan=0){
     const gain=ctx.createGain(),panner=ctx.createStereoPanner();
     panner.pan.value=Math.min(1,Math.max(-1,pan));
@@ -38,6 +38,16 @@ export function soundscape(){
     if(enabled)ctx.resume().catch(()=>{});
     fade();return enabled;
   }
+  function rustle(freq,level,pan,delay,duration){
+    const bus=channel(.0001,pan),sound=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+    const at=ctx.currentTime+delay;
+    sound.buffer=buffer;filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=.78;
+    sound.connect(filter).connect(bus.gain);
+    bus.gain.gain.setValueAtTime(.0001,at);
+    bus.gain.gain.exponentialRampToValueAtTime(Math.max(.0001,level),at+.029);
+    bus.gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+    sound.start(at,Math.random()*1.5,duration);
+  }
   function update(sim,actors,active,yaw){
     if(!ctx||!enabled||paused)return;
     const a=actors[active],now=ctx.currentTime;
@@ -57,11 +67,24 @@ export function soundscape(){
       for(const [j,hz] of [587,880,1174].entries())tone(hz,.63,l/(1+j),2.8,j*.31);
       bell=now+7+Math.random()*8;
     }
+    const panOf=p=>Math.tanh(((p.y-a.y)*Math.cos(yaw)-(p.x-a.x)*Math.sin(yaw))*.66);
+    const dog=actors[1],panDog=panOf(dog);
+    const proximity=Math.exp(-Math.hypot(dog.x-a.x,dog.y-a.y)/6);
+    if(sim.readState(55)!==shakeCount){
+      shakeCount=sim.readState(55);
+      if(sim.readState(52)===5)for(let k=0;k<8;k++)
+        rustle(2200+180*(k%3),.19*proximity*(1-k/11),panDog,k*.105,.23);
+    }
+    if(sim.readState(57)>.65&&now>nextSniff){
+      rustle(1250,.069*proximity,panDog,0,.19);
+      rustle(1680,.056*proximity,panDog,.24,.14);
+      nextSniff=now+1.35;
+    }
     actors.forEach((p,i)=>{
       const count=Math.floor(p.stride/Math.PI);
       if(steps[i]===count)return;
-      steps[i]=count;
-      const wet=p.z<-.01,pan=Math.tanh((p.y-a.y)*.75);
+      steps[i]=count;if(!count)return;
+      const wet=p.z<-.01,pan=panOf(p);
       const level=(i?.069:.16)*Math.exp(-Math.hypot(p.x-a.x,p.y-a.y)/5);
       const shot=noise(wet?3600:740,level,false,pan);
       shot.gain.gain.exponentialRampToValueAtTime(.0001,now+(wet?.36:.18));shot.sound.stop(now+.4);

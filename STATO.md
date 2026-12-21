@@ -1,8 +1,44 @@
-# Val di Rame · versione web 0.2
+# Val di Rame · versione web 0.3
+
+## Il San Bernardo · 21 dicembre 2026
+
+La [versione web](docs/) aggiunge esplorazione libera, carezza, animazioni articolate e percorsi fra gli ostacoli. Il viandante e il San Bernardo si alternano alla guida nella stessa area di 250 × 250 m. Le istruzioni per la prova nel borgo sono nella [guida web](Web/README.md). La versione Unreal mantiene il comportamento precedente. La scena è ancora un prototipo, con montagne di sfondo e case senza interni.
+
+| Prova | Evidenza della 0.3 | Controllo aperto |
+| --- | --- | --- |
+| 01 · Riva | Catture sulla stessa sponda all'alba, al tramonto e di notte. Dettaglio della carezza | Verificare luce e stabilità dei riflessi su GPU fisica |
+| 02 · Raffica | Erba influenzata dal vento e dai due protagonisti | Coordinare le raffiche e il riparo dietro muri e alberi |
+| 03 · Guado | Andata e ritorno in acqua bassa. Prova di nuoto con entrambi i ruoli e una scrollata a ogni uscita | Controllare i contatti di zampe e piedi sulle rive ripide |
+| 04 · Compagno | 240 richiami riusciti, 55 con ricerca di un percorso. Provati annusata, attesa, cambio sul posto, carezza e blocco della carezza in acqua | Ridurre gli ostacoli visivi nei passaggi stretti. Mancano le prove sulla passerella |
+| 05 · Fauna | Restano cervi, pesci e uccelli della 0.2 | Reazioni ai rumori e ritorno alla calma |
+| 06 · Notte e ascolto | Ciclo giorno e notte. Passi, annusata e scrollata nel modulo audio stereo | Valutare in cuffia le distanze e le transizioni fra zone |
+| 07 · Mappa | Ripristino delle quattro vedute verificato anche dopo un cambio di ruolo | Completare gli itinerari e rendere percorribili i rilievi |
+| 08 · Prestazioni | Misure software sotto riportate | Misurare i tempi a 1080p su un PC con WebGL 2 e provare i comandi su telefono fisico |
+
+### Verifiche ripetibili
+
+- `bash Tests/check.sh` ha superato le 12 verifiche della simulazione e le 7 di navigazione. Verificati anche 176.982 triangoli statici e 200 aggiornamenti della geometria mobile. Le 7 prove di navigazione sono passate anche con AddressSanitizer e UndefinedBehaviorSanitizer. Il controllo delle perdite era disabilitato perché LeakSanitizer non funzionava sotto ptrace.
+- `node Web/check.mjs` ha verificato il modulo ricompilato con Zig 0.13.0. Il massimo osservato è di 58.065 vertici dinamici su 65.536. La verifica sintattica dei moduli JavaScript è passata.
+- Per ciascuna delle tre partenze da riva, bosco e borgo sono stati provati 40 itinerari per ruolo. Nei 128.866 passi campionati a 60 Hz i centri dei due corpi sono rimasti fuori dagli ingombri previsti per case e tronchi e distanti almeno 94 cm. Il rientro più lento entro 1,60 m ha richiesto 357 passi, pari a 5,95 s simulati. Il test copre questi percorsi. Arti e accessori possono ancora intersecare visivamente gli ostacoli.
+- Nel browser di anteprima sono stati provati attivazione dell'audio, esplorazione, richiamo, attesa, cambio personaggio, pausa, carezza sulla riva e indisponibilità al guado. Mancano una prova fisica su iPhone e la compilazione nell'editor Unreal.
+- Per l'ispezione visiva sono stati eseguiti il modulo WebAssembly e il codice grafico tramite un adattatore OpenGL ES 3 su Mesa llvmpipe. Il filmato di 21 secondi è composto da 504 fotogrammi a passo fisso, con audio generato da `suoni.js` in un contesto Web Audio offline e guadagno di esportazione di 10 dB. La cadenza del filmato è indipendente dai tempi del browser.
+
+### Tempi software della 0.3
+
+Tre prove per risoluzione su Linux, AMD EPYC 9V74, Node 24.24 e memoria WASM di 50.003.968 byte. Per ogni prova, dalla veduta 1, 240 passi a 30 Hz di corsa in direzione (0,8, −0,6), con le texture della vegetazione già pronte. I tempi comprendono `step` e `frame` ed escludono audio e presentazione nel browser.
+
+| Risoluzione | Intervallo delle mediane | Intervallo dei percentili 95 |
+| --- | --- | --- |
+| 960 × 540 | 24,9–25,8 ms | 27,5–32,7 ms |
+| 1280 × 720 | 40,4–41,4 ms | 46,2–56,2 ms |
+
+Il pannello del browser remoto ha indicato circa 7 fps a 961 × 660 in una singola osservazione in modalità software. La priorità è ripetere il percorso su WebGL 2 con accelerazione hardware e controllare la camera fra i tronchi. Il passo successivo proposto per la 0.4 riguarda vento e meteo.
+
+## Storico della versione web 0.2
 
 L'area del guado resta di 250 × 250 metri. Il browser preferisce WebGL 2 e passa alla rasterizzazione software se necessario. I tasti 1–4 o la pausa ripristinano quattro punti di partenza. La [guida web](Web/README.md) descrive i due percorsi. Tutte le nuove superfici, le geometrie e le pennellate sono procedurali. Il riferimento visivo resta fuori dalla distribuzione.
 
-## Controlli del 21 dicembre 2026
+### Controlli del 21 dicembre 2026
 
 - Rigenerato `docs/ford.wasm` con Zig 0.13.0. Superati i test di `bash Tests/check.sh`, `node Web/check.mjs` e la verifica sintattica dei moduli JavaScript. Il test di 144 posizioni della camera su quattro scenari ha osservato un massimo di 56.811 vertici su 65.536. Per ciascuna veduta il ripristino riproduce gli stessi triangoli dopo spostamento e cambio di ruolo.
 - Nel browser di anteprima senza WebGL 2 sono stati provati comandi da tastiera, accesso alle vedute dal menu, mappa, attivazione audio, pausa e cambio personaggio. Non è stato eseguito un test fisico su telefono o su PC con GPU.
@@ -20,7 +56,7 @@ L'area del guado resta di 250 × 250 metri. Il browser preferisce WebGL 2 e pass
 | 07 · Mappa | Mappa e salti ripetibili verificati | I due itinerari completi e i rilievi percorribili mancano |
 | 08 · Prestazioni | Misure software sotto riportate | Prova a 1080p su hardware identificato |
 
-## Tempi software
+### Tempi software della 0.2
 
 Tre traversate da 240 passi a 30 Hz per risoluzione su Linux, AMD EPYC 9V74, Node 24.24 e WebAssembly con vegetazione inizializzata. Dalla veduta 1, direzione (0,8, −0,6), corsa, camera fissa rispetto al viandante. Sono cronometrati `step` e `frame`, esclusi caricamento, audio e presentazione nel browser. Memoria lineare del modulo di 48.431.104 byte. Nella parte centrale, fra i passi 81 e 160, il p95 a 720p è risultato di 51,0–51,4 ms nelle tre prove.
 

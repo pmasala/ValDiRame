@@ -93,8 +93,9 @@ void lamplight(){
         }
     }
 }
-float moveAmount[2],heading[2],lastStride[2];
+float moveAmount[2],heading[2];
 V focus;
+float pairDistance=0,petTurn=0,petView=0;
 bool firstFrame=true;
 void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distance,float dt){
     width=w;height=h;
@@ -104,6 +105,23 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
     auto active=sim.bodies[current].xy;
     V target{float(active.x),float(active.y),max(.36f,float(sim.feet(current))+(current?.81f:1.04f))};
     const float easeTime=1-expf(-dt*12.5f);
+    // Bias framing towards a nearby moving companion. Never pull the camera
+    // halfway across the map on a distant recall or move a saved viewpoint.
+    const auto offset=sim.bodies[1-current].xy-active;
+    float gap=offset.length();
+    float nearby=smooth((gap-1.7f)/2.6f)*(1-smooth((gap-6.5f)/4));
+    float assist=1-expf(-dt*3.6f);
+    if(partner.pet>0&&petView<.01f){
+        float axis=atan2f(offset.y,offset.x)-yaw;
+        petTurn=atan2f(cosf(axis),abs(sinf(axis)))*(sinf(axis)>0?-1.f:1.f);
+    }
+    petView=lerp1(petView,partner.pet>0?1.f:0.f,assist);
+    float weight=lerp1(.37f*nearby,.46f,petView);
+    target=target+V{float(offset.x),float(offset.y),0}*weight;
+    if(!current&&partner.shake)target.z-=.18f*sinf(Pi*partner.shake/1.05f);
+    pairDistance=lerp1(pairDistance,min(4.5f,gap*.56f)*nearby,assist);
+    distance+=pairDistance;
+    yaw+=petTurn*petView;
     focus=firstFrame?target:focus+(target-focus)*easeTime;
     V eye=focus-V{cosf(yaw)*cosf(pitch),sinf(yaw)*cosf(pitch),sinf(pitch)}*distance;
     eye.z=max(eye.z,max(.55f,ground(eye.x,eye.y)+.65f));
@@ -118,14 +136,13 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
     fish(sim);wildlife(sim);
     for(int i=0;i<2;++i){
         auto& body=sim.bodies[i];
-        float v=sat((float(body.stride)-lastStride[i])/max(.001f,dt*7));
-        lastStride[i]=body.stride;
+        float v=sat(float(partner.speed[i].length())/(i?1.18f:1.55f));
         moveAmount[i]=lerp1(moveAmount[i],v,easeTime);
         float a=body.yaw-heading[i];
         heading[i]+=atan2f(sinf(a),cosf(a))*easeTime;
         Rig r({float(body.xy.x),float(body.xy.y),float(sim.feet(i))},heading[i]);
-        if(i==0)traveller(r,body.stride,moveAmount[i],sim.swimming(i));
-        else bernard(r,body.stride,moveAmount[i]);
+        if(i==0)traveller(r,body.stride,moveAmount[i],partner.swim[i]);
+        else bernard(r,body.stride,moveAmount[i],partner.swim[i]);
     }
     if(!gpu)lamplight();
     firstFrame=false;
@@ -146,7 +163,7 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
 }
 }
 
-API(prepare) void prepare(){valley::prepare();}
+API(prepare) void prepare(){valley::prepare();buildPaths();}
 API(texture) unsigned char* texture(int n){
     if(n<0||n>=10)return nullptr;
     return reinterpret_cast<unsigned char*>(valley::brushes[n]);
@@ -181,7 +198,7 @@ API(gpuFrame) int gpuFrame(int w,int h,float yaw,float pitch,float distance,floa
     return overflow?0:vertices;
 }
 API(preset) void preset(int view){
-    world=rame::Ford{};
+    reset();
     switch(view){
         case 1:
             world.bodies[1].yaw=-.46;
@@ -206,8 +223,9 @@ API(preset) void preset(int view){
             break;
     }
     valley::firstFrame=true;
+    valley::pairDistance=valley::petTurn=valley::petView=0;
     for(int i=0;i<2;++i){
         valley::heading[i]=world.bodies[i].yaw;
-        valley::moveAmount[i]=valley::lastStride[i]=0;
+        valley::moveAmount[i]=0;
     }
 }

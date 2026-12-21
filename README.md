@@ -2,7 +2,9 @@
 
 Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. Puoi attraversare il guado, seguire il corso d'acqua verso il lago o esplorare il borgo. La prima area misura 250 × 250 metri.
 
-## Gioca nel browser · versione 0.2
+## Gioca nel browser · versione 0.3
+
+Per conoscere il San Bernardo, parti dalla riva con **1**. Attiva l'audio con **B** e premi **G**. Il cane si allontana di qualche metro e si ferma ad annusare. Fischia con **E** e, quando ti ha raggiunto, premi **P** per accarezzarlo. Poi attraversa il guado e fermati sull'altra riva per vederlo scrollarsi l'acqua di dosso.
 
 La [versione web](docs/) è pronta per un server statico. Per provarla con Python su Windows, apri PowerShell ed esegui
 
@@ -20,6 +22,8 @@ Apri [Val di Rame in locale](http://127.0.0.1:8080/). Sul computer usa **WASD** 
 | Maiusc | Corri |
 | C | Passa dal viandante al San Bernardo |
 | Q / E | Attendi o segui / Richiama |
+| G | Lascia esplorare il cane o fallo tornare al tuo fianco |
+| P | Accarezza il cane quando sei vicino a lui sulla terraferma |
 | H / T premuto | Cambia ora / Accelera il tempo |
 | V / Rotellina | Cambia distanza della visuale |
 | M / B / F | Mappa / Audio / Schermo intero |
@@ -62,6 +66,7 @@ In Linux o WSL, con Bash e un compilatore C++17, esegui `bash Tests/check.sh`. L
 ## Dove intervenire
 
 - [Simulazione](Source/ValDiRame/Private/Ford.h) contiene il terreno, il tempo e il movimento dei due personaggi. Le misure sono in metri e secondi.
+- [Compagno](Web/Companion.h) e [percorsi](Web/Trail.h) gestiscono le interazioni e il movimento autonomo nella versione web.
 - [Geometria](Source/ValDiRame/Private/FordMesh.h) costruisce terreno, vegetazione, personaggi ed effetti di superficie.
 - [Integrazione con Unreal](Source/ValDiRame/Private/RameGameMode.cpp) gestisce comandi, illuminazione, camera, materiali e conversione in centimetri.
 - [Stato delle prove](STATO.md) indica i limiti e il prossimo intervento.
