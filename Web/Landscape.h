@@ -19,6 +19,38 @@ Plant wood[860],patch[7900]; int trees=0,tufts=0;
 static_assert(sizeof(Land)==36 && sizeof(Plant)==28);
 constexpr int Segments=360;
 V ridge[4][Segments][4];
+// Four overlapping ridges. Heights are ratios of the local radius, sampled
+// along the valley's bearing. Each shoulder belongs to an actual ridge.
+struct Crest { float angle,height; };
+template<size_t N> float skyline(const Crest (&points)[N],float a){
+    for(size_t i=1;i<N;i++)if(a<=points[i].angle){
+        float u=sat((a-points[i-1].angle)/(points[i].angle-points[i-1].angle));
+        return lerp1(points[i-1].height,points[i].height,.68f*u+.32f*smooth(u));
+    }
+    return points[N-1].height;
+}
+float divide(int layer,float u){
+    static constexpr Crest far[]={
+        {-.76f,.31f},{-.39f,.48f},{-.29f,.30f},{-.23f,.51f},{-.143f,.35f},
+        {-.095f,.261f},{-.071f,.143f},{-.048f,.088f},{-.013f,.017f},
+        {.022f,.021f},{.071f,.53f},{.12f,.64f},{.245f,.39f},{.52f,.51f},{.76f,.21f}};
+    static constexpr Crest towers[]={
+        {-.76f,.27f},{-.5f,.35f},{-.395f,.22f},{-.36f,.345f},{-.32f,.368f},
+        {-.29f,.26f},{-.235f,.35f},{-.195f,.453f},{-.163f,.515f},{-.137f,.467f},
+        {-.113f,.46f},{-.071f,.367f},{-.052f,.248f},{-.026f,.202f},{-.008f,.018f},
+        {.004f,.02f},{.023f,.295f},{.038f,.385f},{.054f,.343f},{.074f,.238f},
+        {.102f,.481f},{.112f,.641f},{.195f,.60f},{.239f,.31f},{.46f,.36f},{.76f,.18f}};
+    static constexpr Crest spur[]={
+        {-.76f,.26f},{-.39f,.17f},{-.355f,.31f},{-.32f,.246f},{-.25f,.235f},
+        {-.219f,.278f},{-.15f,.249f},{-.099f,.163f},{-.064f,.17f},{-.018f,.06f},
+        {.006f,.014f},{.029f,.085f},{.046f,.182f},{.072f,.208f},{.145f,.226f},
+        {.194f,.34f},{.23f,.304f},{.30f,.39f},{.42f,.218f},{.76f,.22f}};
+    static constexpr Crest foot[]={
+        {-.76f,.19f},{-.44f,.13f},{-.322f,.175f},{-.22f,.13f},{-.148f,.111f},
+        {-.097f,.064f},{-.02f,.014f},{.03f,.012f},{.117f,.062f},{.182f,.13f},
+        {.244f,.16f},{.285f,.22f},{.397f,.33f},{.54f,.115f},{.76f,.14f}};
+    return layer==0?skyline(far,u):layer==1?skyline(towers,u):layer==2?skyline(spur,u):skyline(foot,u);
+}
 void prepare(){
     trees=tufts=0;
     seed=4067;
@@ -51,39 +83,19 @@ void prepare(){
             float peak=.42f+.18f*sinf(9*a+layer*7)+.18f*cosf(5*a+layer*2)+.18f*sinf(16*a)+.11f*rnd();
             float gap=.26f+.74f*smooth(fabsf(sinf((a+.076f)*.5f))/.112f);
             float h=r*(peak*.43f+.056f)*gap*(1-.17f*layer);
-            // Glacial spires frame a low notch slightly west of the setting sun.
-            float theta=atan2f(sinf(a),cosf(a));
-            auto spire=[&](float axis,float span){
-                return powf(sat(1.f-abs(theta-axis)/span),.60f);
-            };
-            if(layer==1){
-                h+=r*(.086f*spire(-.32f,.136f)+.115f*spire(-.44f,.039f)
-                    +.174f*spire(.106f,.092f)+.134f*spire(.003f,.048f));
-            }
-            if(layer==2)h+=r*.145f*spire(.38f,.25f);
-            if(layer==3)h*=.48f;
-            // Each massif has an independent silhouette. Leave one thin
-            // cleft open to the light, with warmer foothills receding into it.
-            if(abs(theta+.063f)<.72f){
-                float a0=theta+.063f;
-                float high=0.f;
-                if(layer==0)high=.24f*spire(.058f,.18f)+.46f*spire(-.156f,.138f)+.26f*spire(.29f,.19f);
-                if(layer==1)high=.45f*spire(-.246f,.232f)+.14f*spire(-.35f,.078f)+.56f*spire(.09f,.116f)+.27f*spire(.263f,.16f);
-                if(layer==2)high=.18f*spire(-.34f,.23f)+.37f*spire(.25f,.31f)+.21f*spire(.009f,.041f);
-                if(layer==3)high=.15f*spire(-.41f,.34f)+.26f*spire(.35f,.29f);
-                float notch=smooth((abs(a0)-.014f)/(.059f+.015f*layer));
-                if(layer==0)notch=.061f+.939f*smooth((abs(a0)-.026f)/.081f);
-                if(layer==2)high+=.315f*spire(.038f,.032f);
-                if(layer==1)notch=smooth((abs(a0)-.001f)/.039f);
-                float shoulder=(.031f+.032f*noise(i,layer)+high)*notch;
-                h=lerp1(r*(.014f+shoulder),h,smooth((abs(a0)-.48f)/.24f));
-            }
+            const float theta=atan2f(sinf(a),cosf(a)),u=theta+.063f;
+            float passage=1-smooth((abs(u)-.48f)/.22f);
+            float crag=(noise(i,layer)-.5f)*.013f*smooth(abs(u)*20);
+            h=lerp1(h,r*(divide(layer,u)+crag),passage);
+            if(layer==3)h*=.61f+.39f*passage;
             for(int j=0;j<4;++j){
-                float radius=r-(3-j)*(r*.073f)*(1.12f+.21f*rnd());
+                float radius=r-(3-j)*(r*.069f)*(1.12f+.21f*rnd());
                 float k=a+.012f*rnd()+.026f*(j-2)*sinf(a*6);
-                if(abs(theta+.063f)<.53f)
-                    k=a+.004f*rnd()+(j-2)*.012f*sinf(a*13+layer)+.018f*layer*smooth((theta+.04f)*12);
-                ridge[layer][i][j]={radius*cosf(k),radius*sinf(k),j? h*(j-.2f*rnd())/3:-8};
+                // Lean the buttresses downhill, keeping the notch open.
+                float fold=sinf(15*a+layer*.8f)*smooth(abs(u)*14);
+                k=lerp1(k,a+.004f*rnd()+(j-2)*.018f*fold,passage);
+                radius+=r*.026f*fold;
+                ridge[layer][i][j]={radius*cosf(k),radius*sinf(k),j? h*(j-.11f*rnd())/3:-8};
             }
         }
     }
@@ -101,21 +113,21 @@ void prepare(){
         int kind=(abs(y)>44||x>56||rnd()<.15f)?3:int(rnd()*3);
         trunk(x,y,h,kind,.74f+rnd()*.47f);
     }
-    trunk(-4,-8.6f,10,1,1);
+    trunk(-4,-8.6f,7.15f,1,.91f);
     trunk(-8,14.4f,11.4f,0,.74f);
     trunk(-6,16.3f,14.5f,1,.75f);
-    trunk(-8,-9.6f,19,0,.72f);
+    trunk(-8,-9.6f,20.8f,0,.78f);
     trunk(-1,-12,16,2,.75f);
-    trunk(8,-7,7,2,1.14f);
-    trunk(3,-8,13,1,.93f);
-    trunk(18,13.7f,9,2,1);
+    trunk(8,-7,4.9f,2,1.16f);
+    trunk(3,-8,9.3f,1,.85f);
+    trunk(18,13.7f,6.9f,2,.87f);
     trunk(25,-12,11,0,1.05f);
     trunk(6,17,14.5f,0,.8f);
     for(int i=0;i<trees;++i){
         auto& b=wood[i];
-        if(b.p.x==-8&&b.p.y>14){b.w=.55f;b.h*=1.48f;}
-        if(b.p.x==-6&&b.p.y>16){b.w=.71f;b.h*=1.39f;}
-        if(b.p.x==-8&&b.p.y<0){b.w=.70f;b.h*=1.19f;}
+        if(b.p.x==-8&&b.p.y>14){b.w=.72f;b.h*=1.52f;}
+        if(b.p.x==-6&&b.p.y>16){b.w=.78f;b.h*=1.46f;}
+        if(b.p.x==-8&&b.p.y<0){b.w=.87f;b.h*=1.04f;}
     }
     for(int i=0;i<8000&&tufts<5300;i++){
         float x=rnd()*244-122,y=rnd()*244-122;
@@ -125,7 +137,11 @@ void prepare(){
         bool bush=rnd()<.16f && d>2 && (x<-16||x>7||abs(y)>13);
         float h=bush ?.63f+rnd()*1.32f:.16f+rnd()*.36f;
         float size=bush?(.76f+.22f*valueNoise(x*.34f,y*.37f)):(.69f+.45f*valueNoise(x*.58f,y*.57f));
-        if(bush&&x<-15&&y>2&&y<14)size*=.61f;
+        float meadow=valueNoise(.169f*x+.67f,.23f*y);
+        if(bush){
+            size*=.58f+.49f*smooth((meadow-.18f)*1.48f);
+            if(x<-15&&y>2&&y<14)size*=.43f;
+        }else size*=.19f+1.04f*smooth((meadow-.27f)*1.85f);
         patch[tufts++]={at(x,y),h*size,bush?2.08f:2.9f,.74f+.43f*rnd(),bush?4+int(rnd()*2):6+int(rnd()*4)};
     }
     // Smaller wild grass at the edge of the wood, shared by both renderers.
@@ -209,7 +225,7 @@ void mountains(){
             float sunlit=sat(.55f+4.0f*(a[3].z-b[3].z)/(a[3].z+4));
             for(int j=0;j<3;j++){
                 float broken=valueNoise(i*.088f+j*.52f,layer+6.6f);
-                float light=smooth((broken+.22f*sunlit-.45f)*2.8f);
+                float light=smooth((broken+.32f*sunlit-.45f)*2.4f);
                 Color shadow=mix(0x554966,0x395359,layer*.255f);
                 Color face=mix(shadow,mix(0xbbafa0,0xec985f,gold),light*(.34f+.12f*j));
                 Color veil=mix(haze,0xffaf7b,gold*(.42f-.20f*j));

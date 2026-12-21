@@ -60,7 +60,8 @@ float shadow(vec3 p){
   if(edge>=.5||c.z<=.0||c.z>=1.)return 0.;
   float dark=0.;
   for(int j=0;j<4;j++){
-    vec2 d=(vec2(j&1,j>>1)-.5)*.00085;
+    // A rotated footprint softens the penumbra without increasing taps.
+    vec2 d=mat2(.91,.42,-.42,.91)*(vec2(j&1,j>>1)-.5)*.00115;
     dark+=step(texture(shadowTex,c.xy+d).r+.00072,c.z);
   }
   return .25*dark*(1.-smoothstep(.425,.5,edge));
@@ -102,7 +103,7 @@ void main(){
   if(stem==0&&texture(botany,uvw).a<.39)discard;
 }`;
 const surfaceSource=mirror=>common+lighting+`
-uniform int material; // 0 ground, 1 distant rock, 2 architecture & actors
+uniform int material; // 0 ground, 1 ridge, 2 actors & village, 3 river stones
 in vec3 world,pigment;
 out vec4 ink;
 void main(){
@@ -110,41 +111,61 @@ void main(){
   float d=distance(eye,world);
   vec3 c=pigment;
   if(material==1){
-    // Broken highlights and deep, layered washes on the rock faces.
+    // A broad wash follows each ridge. A second, sloping set of dry
+    // strokes catches the light along ledges instead of filling the wall.
     float radius=length(world.xy);
-    float height=world.z/(radius+1.);
-    // The tints follow long diagonal seams. Pigment pools at the dry edge.
-    vec2 face=vec2(239.*atan(world.y,world.x)+.084*radius,world.z);
-    vec2 uv=vec2(face.y*.64+face.x*.45,face.x-.49*face.y)/122.;
-    vec2 clay=texture(paperTex,uv).rg-.5;
-    float fold=texture(paperTex,uv*.42+clay*.009).g;
-    float flank=smoothstep(.18,.75,fold+clay.r*.26+clay.g*.32);
-    float low=1.-smoothstep(.012,.36,height+clay.y*.08);
-    vec3 slate=mix(vec3(.233,.276,.346),vec3(.507,.399,.431),smoothstep(165.,390.,radius));
-    vec3 peach=mix(vec3(.632,.432,.387),vec3(1.,.616,.347),low);
-    vec3 rock=mix(slate,peach,.67*flank*flank);
-    float veil=smoothstep(.32,.68,texture(paperTex,vec2(.014*face.x-.026*face.y,face.y*.01)).g);
-    rock=mix(rock,vec3(.91,.515,.352),.4*low*low+.14*veil);
-    rock=mix(rock,vec3(.303,.305,.382),.34*smoothstep(50.,110.,world.x)*flank*(1.-low));
-    rock+=vec3(.148,.059,.009)*smoothstep(.68,.75,fold+.29*clay.r+.13*clay.g);
-    float toward=dot(normalize(world.xy),normalize(sun.xy))*.5+.5;
-    c=mix(c,mix(rock*vec3(.74,.82,.99),rock,toward),.88*gold);
-    c*=.993+.13*clay.r+.135*clay.g;
-    c=mix(c,haze,.32*rain);
-    c+=gold*vec3(.115,.046,.006)*smoothstep(.68,.87,fold+.29*clay.r);
+    float h=world.z/(radius+1.);
+    vec2 side=world.xy/radius;
+    float viewSun=dot(side,normalize(sun.xy));
+    float warm=smoothstep(.72,1.,viewSun);
+    float lip=dot(world.xy,vec2(.17,1.))+.043*world.z;
+    vec2 face=vec2(lip*.58+world.z,lip-.52*world.z)/234.;
+    vec2 clay=texture(paperTex,face).rg-.5;
+    vec2 slab=texture(paperTex,vec2(world.z+.23*lip,lip-.46*world.z)/367.+clay*.018).rg;
+    float plane=.75*slab.g+.13*slab.r+.12*clay.g;
+    float edge=smoothstep(.527,.566,plane+.07*clay.r);
+    float ridge=smoothstep(.33,.605,plane);
+    float mist=1.-smoothstep(.007,.257,h+clay.g*.079);
+    float deep=smoothstep(183.,395.,radius);
+    vec3 slate=mix(vec3(.237,.264,.321),vec3(.474,.396,.464),deep);
+    vec3 umber=mix(vec3(.563,.423,.401),vec3(.824,.496,.284),mist);
+    float vein=smoothstep(.46,.79,slab.r+.73*clay.g+.25*clay.r);
+    vec3 stone=mix(slate,umber,.36*ridge+.25*edge+.23*vein);
+    stone=mix(stone,vec3(.79,.454,.278),mist*(.43+.4*deep));
+    stone+=vec3(.178,.092,.032)*smoothstep(.531,.594,plane+.064*clay.r)*(.24+.76*warm);
+    stone+=vec3(.081,.042,.016)*smoothstep(.731,.833,slab.r+clay.r*.37);
+    stone=mix(stone,vec3(.706,.561,.598),.42*deep);
+    vec3 blueStone=mix(vec3(.18,.26,.34),vec3(.56,.59,.65),.37*deep+.34*ridge+.26*mist);
+    c=mix(c,blueStone,.51*day);
+    c=mix(c,stone*mix(vec3(.61,.74,.96),vec3(1.),warm),gold*.91);
+    c*=1.+.066*clay.r+.09*clay.g;
+    // The highest outcrops catch a warm veil before the floor of the valley.
+    float softLight=smoothstep(.542,.727,slab.g+.13*clay.r);
+    c+=vec3(.113,.049,.004)*gold*warm*softLight;
+    c=mix(c,haze,.41*rain);
   }else{
     float shade=shadow(world);
     if(material==0){
+      vec2 stepA=world.xy-people.xy,stepB=world.xy-people.zw;
+      float contact=min(dot(stepA,stepA)*1.6,dot(stepB,stepB));
+      c*=.53+.47*smoothstep(.02,.42,contact);
       vec2 wash=texture(paperTex,world.yx*vec2(.066,.14)).rg;
       vec2 brush=texture(paperTex,world.yx*vec2(.21,.52)).rg;
       float broken=wash.r*.43+wash.g*.32+brush.r*.25;
       c*=tint*(.57+.71*broken);
+      c=mix(c,c*vec3(.76,.88,1.08),.77*(1.-smoothstep(.22,.485,broken)));
+      c+=gold*vec3(.124,.046,.006)*smoothstep(.49,.57,wash.g+.16*brush.r)*(1.-shade);
       c+=vec3(.16,.083,.012)*smoothstep(.58,.75,broken)*day;
       c*=1.-.26*smoothstep(.48,.72,texture(paperTex,(world.yx-travel*vec2(.18,.05))*.013).g);
       c*=1.-.22*wet;
       c+=wet*day*vec3(.14,.155,.16)*smoothstep(.61,.74,wash.g+.19*brush.r);
     }
     if(day>.1)c*=mix(vec3(1.),vec3(.38,.51,.68),shade*day*(material==0?1.:.62)*(1.-.79*overcast));
+    if(material==3){
+      float mark=texture(paperTex,world.xy*vec2(.35,.52)).r;
+      c*=tint*(.65+.54*mark)*(1.-.32*wet);
+      c+=gold*vec3(.18,.065,.016)*smoothstep(.059,.19,world.z)*(1.-shade);
+    }
     if(material==2)c*=.915+.138*texture(paperTex,(world.xy+world.z*vec2(.12,1.3))*.45).r;
     c=atmosphere(c,world,d);
   }
@@ -162,6 +183,7 @@ layout(location=1) in vec4 shape;
 out vec3 world;
 out vec3 uvw;
 out float brightness;
+out vec2 strokeUV;
 flat out int stem;
 const vec2 corners[6]=vec2[](vec2(0,0),vec2(1,0),vec2(1,1),vec2(0,0),vec2(1,1),vec2(0,1));
 void main(){
@@ -173,6 +195,10 @@ void main(){
   float heading=hash(root.xy)*6.283185;
   stem=slice>=3?1:0;
   uvw=vec3(v.x,1.-v.y,k);
+  // Anchor the wash to the local bough. A projection onto a fixed world
+  // axis degenerates into stripes on branches parallel to that axis.
+  strokeUV=root.xy*.17+vec2(.29*float(slice),.11*float(slice))
+    +h*vec2((v.x-.5)*shape.y*.19+.032*v.y,v.y*.17);
   brightness=shape.z;
   world=root;
   float depth=dot(root-eye,forward);
@@ -212,6 +238,7 @@ export const plantFragment=common+lighting+`
 uniform sampler2DArray botany;
 in vec3 world,uvw;
 in float brightness;
+in vec2 strokeUV;
 flat in int stem;
 out vec4 ink;
 void main(){
@@ -221,15 +248,23 @@ void main(){
   float d=distance(world,eye);
   float dark=shadow(world);
   // Preserve the painted silvery edges of thin grass at lower mip levels.
-  vec2 brush=texture(paperTex,vec2(world.x*.15+world.y*.24,world.z*.24)).rg;
+  vec2 brush=texture(paperTex,strokeUV).rg;
   vec3 paint=c.rgb*brightness*tint*(.79+.26*brush.r+.16*brush.g);
   if(stem==1)paint*=.64+.61*texture(paperTex,vec2(world.z*.087,world.x+world.y)).r;
   paint*=1.-wet*.16;
-  if(uvw.z>5.5)paint*=1.+.36*(1.-c.a);
+  if(uvw.z>5.5){
+    float pool=smoothstep(.26,.712,brush.g+brush.r*.23);
+    paint*=1.+.28*(1.-c.a);
+    paint=mix(paint,paint*vec3(1.34,.97,.57),gold*pool);
+  }
   paint*=mix(vec3(1.),vec3(.47,.59,.74),dark*day*(1.-overcast*.78));
-  float light=gold*(1.-dark)*smoothstep(.28,.92,1.-uvw.y)*smoothstep(.22,.75,brush.g+brush.r*.28);
-  paint+=vec3(.23,.081,.009)*light;
+  float light=gold*(1.-dark)*smoothstep(.28,.92,1.-uvw.y)*smoothstep(.34,.95,brush.g+brush.r*.23);
+  paint+=vec3(.27,.094,.009)*light;
   paint*=mix(vec3(1.),vec3(.68,.81,.94),gold*(1.-smoothstep(7.,35.,d))*.78);
+  if(uvw.z<5.5){
+    float bounced=gold*(1.-smoothstep(9.,48.,d))*(.36+.64*brush.g);
+    paint+=bounced*vec3(.043,.024,.008);
+  }
   ink=vec4(atmosphere(paint,world,d),1.);
 }`;
 export const screenVertex=common+`
@@ -258,12 +293,12 @@ void main(){
   vec3 cloud=mix(vec3(.23,.23,.36),vec3(1.,.948,.86),day);
   cloud=mix(cloud,vec3(1.,.691,.44),gold);
   cloud=mix(cloud,mix(vec3(.1,.14,.21),vec3(.55,.586,.615),day),overcast);
-  sky=mix(sky,cloud,smoothstep(.45-.25*cover,.68,vapor)*smoothstep(.016,.23,altitude)*.67);
-  sky+=vec3(.174,.035,-.028)*gold*smoothstep(.57,.71,cloudInk.r+.097*vapor);
+  sky=mix(sky,cloud,smoothstep(.45-.25*cover,.68,vapor)*smoothstep(.016,.23,altitude)*(.67-.37*gold));
+  sky+=vec3(.118,.031,-.018)*gold*smoothstep(.57,.71,cloudInk.r+.097*vapor);
   float s=distance(ray,normalize(sun));
   float east=clamp(.5+.5*sun.x,0.,1.);
   sky=mix(sky,vec3(.791,.619,.654),gold*(1.-east)*.56);
-  sky+=mix(vec3(.08,.095,.15),vec3(.27,.095,.008),day)*(1.-overcast)/(1.+28.*s*s);
+  sky+=mix(vec3(.08,.095,.15),vec3(.193,.054,.002),day)*(1.-overcast)/(1.+28.*s*s);
   sky=mix(sky,mix(vec3(.84,.9,1.),vec3(1.,.979,.812),day),(1.-smoothstep(.021,.024,s))*(1.-gold)*(1.-overcast));
   vec2 stars=ray.xy*243./(.56+altitude);
   if(day<.96 && vapor+cover*.46<.68 && hash(floor(stars))>.989)sky+=vec3(1.,.93,.77)*(1.-day)*(1.-smoothstep(.015,.16,length(fract(stars)-.5)))*(.77+.21*cos(time*2.+stars.x));
@@ -287,21 +322,29 @@ void main(){
   vec2 p=world.xy;
   vec3 ray=normalize(world-eye);
   float d=distance(world,eye);
+  float bank=texture(bankTex,(p+125.5)/251.).r*8.-4.;
+  float stream=1.-smoothstep(27.,71.,p.x);
+  float shoal=1.-smoothstep(3.,21.,abs(p.x));
+  float shallow=max(shoal*.78,smoothstep(-3.35,-.28,bank));
+  float breeze=gust(p,1.05);
+  vec2 current=vec2(p.y*.067-travel*.003,p.x*.34-time*(.007+.041*stream));
+  vec2 wash=texture(paperTex,current).rg;
+  vec2 stain=texture(paperTex,vec2(p.x+.44*p.y,p.y)*.083).rg;
   float ripples=0.;
   vec2 displacement=vec2(0.);
   for(int i=0;i<ringCount;i++){
     float age=rings[i].z;
     vec2 v=p-rings[i].xy;
+    v.x-=.207*age*stream;
+    v.y-=.088*age*breeze;
     // At 2.5 m even the oldest ring contributes less than one colour bit.
     if(dot(v,v)>6.25)continue;
     float r=length(v);
-    float b=r-.12-1.22*age;
-    ripples+=exp(-b*b*398.)*(1.-age);
+    float b=r-.12-1.22*age*(1.-.12*shallow)+.088*(wash.r-.5);
+    float broken=smoothstep(.15,.83,wash.g+.29*v.y/(.1+r)+.18*wash.r);
+    ripples+=exp(-b*b*561.)*(1.-age)*(.08+.89*broken);
     displacement+=v/(.02+r)*cos(28.*b)*exp(-b*b*24.)*(1.-age)*.028;
   }
-  float breeze=gust(p,1.05);
-  vec2 current=vec2(p.y*.067-travel*.003,p.x*.34-time*.051);
-  vec2 wash=texture(paperTex,current).rg;
   float sheen=wash.x+.57*texture(paperTex,current*1.77+time*.021).r;
   float wave=(sheen-.786)*(1.12+1.66*abs(breeze))+.19*sin(p.x*2.-time*1.3);
   if(rain>.01 && d<40.){
@@ -312,26 +355,28 @@ void main(){
     float ring=1.-smoothstep(.01,.055,abs(r-age*.44));
     ripples+=.48*rain*ring*(1.-age)*smoothstep(.32,.54,h)*(1.-smoothstep(14.,40.,d));
   }
-  vec2 offset=vec2(.005*(sheen-.6),.009*wave)+displacement;
+  vec2 offset=vec2(.005*(sheen-.6),.007*wave)*(.54+.46*stream)+displacement;
   vec3 reflection=texture(mirrorTex,gl_FragCoord.xy/size+offset).rgb;
-  float bank=texture(bankTex,(p+125.5)/251.).r*8.-4.;
   float foam=1.-smoothstep(.005,.145,abs(bank+.067*wave+.15));
   vec3 blue=mix(vec3(.035,.107,.173),vec3(.142,.393,.441),day);
   float grazing=pow(1.-abs(ray.z),3.);
   blue=mix(blue,mix(vec3(.077,.151,.185),vec3(.233,.331,.424),smoothstep(0.,20.,d)),gold);
-  vec3 c=mix(blue,reflection,.252+.43*grazing);
-  float flare=dot(normalize(ray.xy+offset*2.7),normalize(sun.xy));
-  float sunPath=smoothstep(.991,.99996,flare)*gold;
+  vec3 c=mix(blue,reflection,.275+.45*grazing);
+  c=mix(c,vec3(.179,.292,.355),gold*.28*(1.-shallow*.4));
+  vec3 silt=mix(vec3(.107,.252,.232),vec3(.48,.384,.234),smoothstep(.22,.86,stain.g+.14*stain.r));
+  c=mix(c,silt*tint,shallow*(.16+.42*(1.-grazing)));
+  float flare=dot(normalize(ray.xy+offset*1.41),normalize(sun.xy));
+  float sunPath=smoothstep(.994,.99996,flare)*gold;
   c=mix(c,vec3(.866,.386,.216),sunPath*(.21+.30*wash.g+.13*wave));
-  c=mix(c,vec3(.186,.298,.36),gold*.38*(1.-sunPath));
-  c+=vec3(.48,.356,.226)*smoothstep(.99998,1.,flare)*gold*(.35+.53*sheen);
+  c=mix(c,vec3(.146,.246,.312),gold*.34*(1.-sunPath));
+  c+=vec3(.52,.312,.177)*smoothstep(.999991,1.,flare)*gold*(.28+.49*sheen);
   c+=(sheen-.72)*vec3(.083,.108,.11)*day;
   c*=1.-.37*shadow(world)*day*(1.-overcast);
   c+=smoothstep(1.24,1.46,sheen)*day*vec3(.27,.243,.19);
   c+=vec3(.27,.264,.18)*foam*(.18+day)*smoothstep(.67,1.08,sheen);
   c+=vec3(.18,.15,.115)*day*smoothstep(.72,.83,texture(paperTex,current*vec2(.46,.51)).r);
   c+=vec3(.69,.78,.785)*min(1.,ripples)*(.38+.62*day);
-  ink=vec4(c,.94+.06*grazing);
+  ink=vec4(c,1.-shallow*(.33-.22*grazing));
 }`;
 // Final wash. Reconstruct the camera ray and stop the light integration at
 // the first visible surface. Only sunlit samples scatter golden valley mist.
@@ -351,7 +396,7 @@ void main(){
   vec3 c=texture(canvasTex,uv+daub).rgb;
   vec3 a=texture(canvasTex,uv+vec2(px.x*1.6,px.y*.52)).rgb;
   vec3 b=texture(canvasTex,uv-vec2(px.x*1.6,px.y*.52)).rgb;
-  c=mix(c,(a+b)*.5,.20+.25*pool);
+  c=mix(c,(a+b)*.5,.166+.218*pool);
   float boundary=length(a-b);
   c*=1.-.154*min(boundary,1.)*(.44+sheet.g);
   c*=.976+.031*fiber+.017*pool;
@@ -367,7 +412,7 @@ void main(){
       glow+=step(ca.z,shade+.0006)*step(max(abs(ca.x-.5),abs(ca.y-.5)),.5);
       ca+=stepV;
     }
-    float strength=day*(.024+.118*pow(facing,6.))*(.55+.67*gold)*(1.-overcast);
+    float strength=day*(.021+.137*pow(facing,8.))*(.55+.67*gold)*(1.-overcast);
     c+=vec3(1.,.606,.296)*(glow/7.)*strength*(1.-exp(-farT*.055));
   }
   if(day<.93){
@@ -380,9 +425,12 @@ void main(){
     }
     c+=.034*bloom*(1.-smoothstep(.0,.93,day));
   }
+  // Backlit paper keeps a cooler pool of colour at the shadow edge.
+  float scatter=gold*smoothstep(.73,.988,facing)*smoothstep(7.,54.,z);
+  c+=vec3(.048,.019,.001)*scatter;
   float value=dot(c,vec3(.29,.59,.12));
   float halfTone=1.-smoothstep(.12,.59,value);
-  c=mix(c,c*vec3(.74,.87,.94)+vec3(.018,.021,.029),gold*halfTone);
+  c=mix(c,c*vec3(.744,.871,.947)+vec3(.022,.021,.024),gold*halfTone);
   c+=(sheet.a-.5)*.021;
   ink=vec4(c,1.);
 }`;

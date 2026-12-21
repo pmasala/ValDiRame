@@ -28,6 +28,13 @@ La vista **1** inizia in panoramica. Al primo movimento o alla prima carezza lo 
 - [Weather.h](Weather.h) aggiorna il fronte di vento e prepara due mappe di attenuazione per case e alberi. Il modulo esporta le funzioni `weather`, `breeze`, `currentAt` e `shelter`. Gli indici 64–70 di `readState` corrispondono a copertura, intensità di pioggia, umidità residua, direzione e intensità del flusso di base, distanza percorsa dal fronte, modalità meteo e modalità del vento.
 - [pigmento.js](../docs/pigmento.js) genera una trama ripetibile di pennellate, velature, grana e fibre. Gli shader la orientano secondo roccia, terreno, chioma o acqua. Le gocce WebGL usano la profondità della scena e le increspature sull'acqua dipendono dalla pioggia. Il percorso CPU semplifica la pittura delle superfici, le gocce e i riflessi.
 
+### Verifica visiva della 0.6
+
+- **Veduta 1**. Le quattro creste sono definite in [Landscape.h](Landscape.h) come profili angolari in funzione della distanza. Le pareti e le loro velature si muovono in prospettiva. Con **H** osserva lo stesso panorama in ore diverse. All'alba controlla il fogliame in alto a destra, dove una proiezione fissa della trama poteva allungare le pennellate in strisce.
+- **Veduta 2**. In [botany.js](../docs/botany.js) i rami reggono gruppi di foglie di altezze diverse. La trama in WebGL è legata alle coordinate locali di ciascun ramo. Inverti il vento con **L** e osserva anche le pieghe del mantello e le orecchie del San Bernardo.
+- **Veduta 3**. [riva.js](../docs/riva.js) genera sul client piccoli gruppi di pietre una sola volta dalle quote reali di entrambe le sponde e ne limita il disegno alle sezioni visibili. Sono dettagli visivi senza collisioni dedicate. In WebGL l'acqua usa la distanza dalla riva e la posizione del guado per stimare la trasparenza. Il flusso deforma le onde dei passi e si attenua verso il lago. È un'approssimazione grafica.
+- **Veduta 4**. Il terreno riceve ombre di contatto vicino ai piedi e alle zampe. Guarda i personaggi da entrambi i lati con la rotellina e il trascinamento. Con il renderer CPU rimangono i modelli, il vento, le nuove sagome e la vegetazione. Le pietre di riva e la resa completa di pigmenti, trasparenze e riflessi richiedono WebGL 2.
+
 ## Come controllare la GPU
 
 Il gioco chiede un contesto WebGL 2 con preferenza per le prestazioni, poi riprova con la scelta standard se il browser non lo concede. La scelta effettiva del dispositivo spetta al browser. Nel menu **Esc**, accanto a modalità grafica e fotogrammi al secondo, compare il nome del renderer quando il browser lo espone. Il dato resta nella pagina. Alcuni driver software, come SwiftShader e llvmpipe, sono riconosciuti per nome. La sola dicitura WebGL 2 non garantisce l'uso di una GPU fisica.
@@ -88,6 +95,8 @@ Per indicare un'altra posizione dell'eseguibile usa `ZIG=/percorso/zig bash Web/
 [weather.mjs](weather.mjs), eseguito da `node Web/check.mjs`, verifica le transizioni a 30 e 120 Hz, il ciclo automatico, il ripristino, il ritardo fra rive nei due versi, il riparo della prima casa e le onde prodotte camminando in aria calma.
 
 [performance.mjs](performance.mjs) controlla i limiti di risoluzione, la copertura della griglia, le proiezioni dirette e riflesse, le piante visibili e le ombre da fuori campo. Prova anche il calcolo degli intervalli e simula timer GPU assenti, in ritardo o invalidati. La misura su hardware richiede [prova.html](../docs/prova.html).
+
+[riva.mjs](riva.mjs) ricostruisce le due sponde, controlla il disegno delle pietre in 40 viste dirette e specchiate e ripete una traversata con rotazione della camera, vento inverso e pioggia. Verifica coordinate finite, ripetibilità e limite dello stream dinamico anche passando dalla vista verticale alla risoluzione Full HD.
 
 ## Distribuzione
 

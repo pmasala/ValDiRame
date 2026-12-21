@@ -1,4 +1,49 @@
-# Val di Rame · versione web 0.5
+# Val di Rame · versione web 0.6
+
+## Il guado in acquerello · 21 dicembre 2026
+
+La partenza è rimasta sulla stessa sponda, alla stessa ora e con la stessa camera. Quattro profili distinti di roccia inquadrano il riflesso ramato. Gruppi di rami più aperti, ombre di contatto, pennellate sulle chiome, erbe e sassi interrompono le superfici uniformi. Il mantello ha pieghe con un ritardo crescente verso il bordo. Le ciocche del San Bernardo seguono il corpo, il vento e la bagnatura. Grafica e suoni sono generati dal progetto. Il riferimento pittorico rimane privato.
+
+| Prova | Evidenza della 0.6 | Controllo aperto |
+| --- | --- | --- |
+| 01 · Riva | Confrontati 0.5 e 0.6 al tramonto, anche in scala di grigi e in miniatura. Ispezionati alba, notte, pioggia e vista opposta. Corretti una trama a strisce all'alba e un bordo verticale nella chioma sotto la pioggia | Controllare su dispositivo fisico le foglie di taglio e i cambi di distanza |
+| 02 · Raffica | Inversione verificata fra le sponde e riparo alla prima casa. Filmato con due cambi di vento, mantello, sciarpa e pelo | Le pietre basse sono dettagli visivi senza riparo aerodinamico |
+| 03 · Guado | Superati guado di andata e ritorno, nuoto e scrollata. Controllate le scie nel filmato. WebGL differenzia corrente, acqua bassa e lago | Verificare appoggi e scivolamento sulle rive ripide. La trasparenza dipende da una stima della profondità |
+| 04 · Compagno | 240 richiami riusciti con entrambi i ruoli, 56 deviazioni, 128.868 passi, rientro massimo in 357 passi a 60 Hz | Mancano la passerella e la prova di richiamo fra le sue due estremità |
+| 05 · Fauna | Nessuna modifica comportamentale. Catture al guado e nel bosco | Estendere la reazione all'avvicinamento e misurare il ritorno alla calma per ambiente |
+| 06 · Notte e ascolto | Passaggio della mezzanotte verificato. Catture notturne alla riva e nel borgo. Audio stereo del gioco nel filmato | Valutare dal vivo la posizione delle campane e l'acustica sotto le chiome |
+| 07 · Mappa | Quattro partenze e griglia di 62.500 celle. Controllati 99.735 vertici di pietre visibili in 40 proiezioni dirette e specchiate | L'area è ancora di 250 × 250 m. Cime e anelli escursionistici restano da realizzare |
+| 08 · Prestazioni | Controllati risoluzione e geometria. La prova a 1080p distingue la 0.6 anche nel JSON | Il traguardo dei 60 FPS resta da misurare su GPU fisica |
+
+### Costi grafici a 1920 × 1080
+
+Linux, Intel Xeon Platinum 8573C, Node 24.24 e Mesa llvmpipe su CPU. Stesso itinerario della 0.5, veduta 1 e 480 passi di corsa verso (0,8, −0,6), camera a 8,5 m e angoli −0,15 e −0,126. Memoria lineare WASM di 50.135.040 byte. Il banco di prova locale alterna le versioni e ripristina le texture di ciascuna prima di misurare.
+
+| Misura sul guado | 0.5 | 0.6 |
+| --- | ---: | ---: |
+| Simulazione e geometria WASM, mediana | 0,332 ms | 0,362 ms |
+| Simulazione e geometria WASM, p95 | 0,839 ms | 0,933 ms |
+| Vertici inviati per fotogramma, media con indici e istanze | 382.576 | 404.835 |
+| Dati dinamici per fotogramma, byte medi | 1.154.482 | 1.220.768 |
+| Chiamate di disegno per fotogramma, media | 32 | 36 |
+| Disegno OpenGL ES 3 su CPU, mediana | 146,8 ms | 152,6 ms |
+| Disegno OpenGL ES 3 su CPU, p95 | 184,9 ms | 210,9 ms |
+
+La misura WASM include solo `step` e `gpuFrame` per tre traversate. Il disegno include la preparazione della geometria e termina con una sincronizzazione per fotogramma, in 40 coppie campionate ogni 12 passi. Il tratto con la media più alta in questa prova è il primo quarto, da 163,2 a 170,0 ms. I dettagli aggiuntivi della 0.6 costano il 5,8% di vertici in più e circa il 4% sul tempo mediano di disegno. Il p95 cresce del 14%. Si tratta di una prova su CPU condivisa, soggetta alla variabilità del carico. Non consente di dedurre la frequenza su GPU.
+
+### Verifiche e prossimo intervento
+
+Ricompilato con Zig 0.13.0. Superati i controlli sintattici JavaScript, `bash Tests/check.sh` (12 prove di simulazione, 7 di navigazione, 176.982 triangoli e 200 aggiornamenti) e `node Web/check.mjs`. Picco di 46.581 vertici dinamici su 65.536 nel test di rotazione originale e 49.167 nel nuovo test di attraversamento con vento inverso, pioggia e rotazione in formato verticale e orizzontale. Due esecuzioni hanno prodotto la stessa geometria finale.
+
+Il browser remoto ha avviato il gioco in modalità CPU. Verificati cambio di personaggio, pausa, collegamento alla prova 0.6 e avviso di WebGL 2 non disponibile. La parte grafica WebGL è stata eseguita separatamente con il modulo WASM e gli shader del progetto tramite adattatore OpenGL ES 3 su CPU. Unreal non era disponibile e non è stato modificato.
+
+La prova automatica ha completato 720 fotogrammi a 1920 × 1080 e 90 di riscaldamento. Sono stati controllati i campioni nel JSON, i quattro tratti del guado, il numero di fotogrammi per scena e il campo GPU vuoto in assenza del timer. La sequenza completa includeva un altro rendering in parallelo e serve qui a verificare il funzionamento del rapporto. Per il confronto dei tempi è stata usata la prova separata a coppie.
+
+Le catture della stessa riva all'alba, al tramonto e di notte e il filmato di 17 secondi provengono dal motore di gioco. Il filmato è una ripresa offline a 24 fotogrammi al secondo, con audio del progetto tramite Web Audio a 48 kHz, guadagno di esportazione di 9 dB e dissolvenza finale. La cadenza del filmato non misura gli FPS in gioco.
+
+**Prossima prova**. Sul PC di riferimento, ripetere tre volte la [misura Full HD](Web/README.md) in una scheda in primo piano e annotare GPU e frequenza dello schermo. Controllare media e p95 per scena rispetto ai 16,67 ms disponibili. Se il guado rallenta, confrontare i quattro tratti e le colonne CPU e GPU prima di modificare ancora gli shader. Dopo la misura, dare priorità al percorso pedonale e alla passerella fra guado e borgo.
+
+## Storico della versione web 0.5
 
 ## Ottimizzazione del renderer web · 21 dicembre 2026
 

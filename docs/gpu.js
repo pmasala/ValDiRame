@@ -1,4 +1,5 @@
 import {frustum,groundPatches,grove} from './visibilita.js';
+import {riverStones} from './riva.js';
 import {pigment} from './pigmento.js';
 import * as shader from './luce.js';
 
@@ -61,6 +62,8 @@ export function createRenderer(gl,w){
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ground.indices,gl.STATIC_DRAW);
   const mesh=geometry(65536*24,24);
+  const stones=riverStones(w);
+  const shore=geometry(stones.vertices,24);
   const atlas=gl.createTexture(),array=gl.TEXTURE_2D_ARRAY;
   texture(1,array,atlas);
   gl.texImage3D(array,0,gl.RGBA8,512,512,10,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(mem,w.texture(0),512*512*40));
@@ -207,6 +210,11 @@ export function createRenderer(gl,w){
       gl.bindVertexArray(mesh.vao);
       surface.send('uniform1i','material',2);
       gl.drawArrays(gl.TRIANGLES,mountains,n-mountains);
+      if(pass!==2){
+        gl.bindVertexArray(shore.vao);
+        surface.send('uniform1i','material',3);
+        stones.draw(gl,view);
+      }
       use(pass===2?canopy:plants,pass);
       for(const draw of groves)draw(view,scene,centre,pass);
       // Fill the far plane last so opaque silhouettes reject hidden sky fragments.

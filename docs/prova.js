@@ -47,7 +47,7 @@ function display(device,sets,invalid,wasmBytes){
   finish(format(score.fps)+' FPS medi',note+'La scena con il tempo più alto al 95° percentile è «'+slowest.name+'». A 60 FPS ogni fotogramma ha a disposizione 16,67 ms.');
   $('results').hidden=$('save').hidden=false;
   $('save').onclick=()=>{
-    const report={version:'0.5',size:[W,H],device,wasmBytes,crossingSections:sections,warmupPerScene:warm,unit:'ms',invalidTimer:invalid,scenes:sets,summary:score};
+    const report={version:'0.6',size:[W,H],device,wasmBytes,crossingSections:sections,warmupPerScene:warm,unit:'ms',invalidTimer:invalid,scenes:sets,summary:score};
     const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));
     const a=document.createElement('a');a.href=url;a.download='ValDiRame_1080p.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(url),4000);

@@ -2,7 +2,9 @@
 
 Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. Puoi attraversare il guado, seguire il corso d'acqua verso il lago o esplorare il borgo. La prima area misura 250 × 250 metri.
 
-## Gioca nel browser · versione 0.5
+## Gioca nel browser · versione 0.6
+
+Per osservare la luce sulle nuove creste, premi **1**, nascondi i comandi con **I** e trascina leggermente il paesaggio. Avvicinati con la rotellina, poi inverti il vento con **L**. Guarda come si muovono il bordo del mantello e il pelo del cane. Premi **3** per entrare nel guado e osservare il fondo in acqua bassa e le scie che si allargano nella corrente.
 
 La veduta di partenza abbraccia le due rive. Con **I** nascondi i comandi e con **F** passi allo schermo intero. Al primo passo la camera si avvicina. Premi **V** per riprendere la visuale panoramica. Con **N** fai arrivare la pioggia e con **L** inverti il vento. Le transizioni richiedono qualche secondo.
 
