@@ -1,6 +1,7 @@
 // Local synthesis. The sound stage follows the same positions as the camera.
 export function soundscape(){
   let ctx,volume,river,air,shower,leaves,buffer,enabled=false;
+  const nextBrush=[0,0];
   let drip=0,chirp=0,bell=0,steps=[0,0],paused=false,shakeCount=0,nextSniff=0;
   function channel(level,pan=0){
     const gain=ctx.createGain(),panner=ctx.createStereoPanner();
@@ -90,12 +91,19 @@ export function soundscape(){
       nextSniff=now+1.35;
     }
     actors.forEach((p,i)=>{
+      const contact=sim.readState(71+i);
+      if(contact>.055&&now>=nextBrush[i]){
+        rustle(1580+530*contact,.095*contact*Math.exp(-Math.hypot(p.x-a.x,p.y-a.y)/5),panOf(p),0,.135);
+        nextBrush[i]=now+.094;
+      }
       const count=Math.floor(p.stride/Math.PI);
       if(steps[i]===count)return;
       steps[i]=count;if(!count)return;
       const wet=p.z<-.01,pan=panOf(p);
       const level=(i?.069:.16)*Math.exp(-Math.hypot(p.x-a.x,p.y-a.y)/5);
-      const shot=noise(wet?3600:740,level,false,pan);
+      const wood=Math.abs(p.x+49)<1.6&&Math.abs(p.y+2.66)<8.5;
+      if(wood)tone(i?348:270,pan,level*.47,.103,0,166);
+      const shot=noise(wet?3600:wood?1180:740,level,false,pan);
       shot.gain.gain.exponentialRampToValueAtTime(.0001,now+(wet?.36:.18));shot.sound.stop(now+.4);
       tone(wet?660:130,pan,level*.7,.104,0,wet?340:60);
     });

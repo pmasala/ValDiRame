@@ -103,7 +103,7 @@ void main(){
   if(stem==0&&texture(botany,uvw).a<.39)discard;
 }`;
 const surfaceSource=mirror=>common+lighting+`
-uniform int material; // 0 ground, 1 ridge, 2 actors & village, 3 river stones
+uniform int material; // 0 ground, 1 ridge, 2 actors & village, 3 river stones, 4 garden
 in vec3 world,pigment;
 out vec4 ink;
 void main(){
@@ -166,6 +166,7 @@ void main(){
       c*=tint*(.65+.54*mark)*(1.-.32*wet);
       c+=gold*vec3(.18,.065,.016)*smoothstep(.059,.19,world.z)*(1.-shade);
     }
+    if(material==4)c*=tint*(.81+.35*texture(paperTex,(world.zy+world.x*vec2(.09,.34))*.51).g)*(1.-wet*.18);
     if(material==2)c*=.915+.138*texture(paperTex,(world.xy+world.z*vec2(.12,1.3))*.45).r;
     c=atmosphere(c,world,d);
   }
@@ -180,17 +181,28 @@ export const reflectedFragment=surfaceSource(true);
 export const plantVertex=common+`
 layout(location=0) in vec3 root;
 layout(location=1) in vec4 shape;
+layout(location=2) in vec3 spray;
+uniform highp sampler2D bendTex;
 out vec3 world;
 out vec3 uvw;
 out float brightness;
 out vec2 strokeUV;
 flat out int stem;
+flat out float maple;
 const vec2 corners[6]=vec2[](vec2(0,0),vec2(1,0),vec2(1,1),vec2(0,0),vec2(1,1),vec2(0,1));
 void main(){
   float h=shape.x,k=shape.w;
   vec2 v=corners[gl_VertexID%6];
   int slice=gl_VertexID/6;
   bool tree=k<3.5;
+  maple=(root.x< -18.&&root.x> -59.&&abs(root.y+2.)<24.&&(k==1.||k==2.||k==5.))?
+      (k==1.?1.:2.):0.;
+  bool bent=!tree&&spray.z>.5;
+  if(bent){
+    v.x=(float(slice%16)+v.x)/16.;
+    v.y=(float((slice/16)%2)+v.y)*.5;
+    slice/=32;
+  }
   float d=distance(root,eye);
   float heading=hash(root.xy)*6.283185;
   stem=slice>=3?1:0;
@@ -202,7 +214,9 @@ void main(){
   brightness=shape.z;
   world=root;
   float depth=dot(root-eye,forward);
-  bool blocked=tree&&depth<length(eye-centre)&&depth>-.1&&abs(dot(root-eye,right))<h*(depth<9.?.62:.16);
+  bool frame=maple>0.&&length(eye-centre)>24.&&forward.x<-.8;
+  float clearance=maple>0.&&shape.y>1.3?.92:(depth<9.?.62:.16);
+  bool blocked=tree&&!frame&&depth<length(eye-centre)&&depth>-.1&&abs(dot(root-eye,right))<h*clearance;
   if((pass!=2 && (blocked||depth<.32)) || (k>5.5 && (d>39.||pass!=0)) ||
      (pass==2 && distance(root.xy,centre.xy)>60.) ||
      (slice>0&&d>74.&&pass!=2) || (slice==2&&!tree)){
@@ -210,7 +224,7 @@ void main(){
   }
   float wind=gust(root.xy,tree?2.45:.0);
   float wave=wind*(.96+.38*sin(time*2.4+.42*sin(time*.59)-.53*root.y+.19*root.x));
-  float brush=smoothstep(.0,1.,1.-min(distance(root.xy,people.xy),distance(root.xy,people.zw)));
+
   if(stem==1){
     float phi=heading+(float(slice-3)+v.x)*1.04719755;
     float radius=(.022-.016*v.y)*h;
@@ -220,16 +234,21 @@ void main(){
   }else{
     float phi=heading+float(slice)*(tree?1.04719755:1.57079633);
     vec2 side=vec2(cos(phi),sin(phi));
-    if((!tree&&k>5.5)||(d>74.&&pass!=2))side=right.xy;
+    if(!tree)side=slice==0?spray.xy:vec2(-spray.y,spray.x);
+    if(d>74.&&pass!=2)side=right.xy;
     // Keep an edge-on leaf card from stretching into a dark, vertical seam.
     if(tree&&pass!=2&&abs(dot(side,right.xy))<.12&&d<74.){
       gl_Position=vec4(2.,2.,2.,1.);return;
     }
     world.xy+=side*((v.x-.5)*shape.y*h);
-    world.z+=h*v.y*(tree?1.:1.-.61*brush)-(tree?.155:.047);
+    world.z+=h*v.y-(tree?.155:.047);
     world.xy+=vec2(.28,.96)*wave*v.y*h*(tree?.018:.39);
     if(!tree)brightness*=.92+.19*abs(wave);
-    if(!tree)world.xy+=normalize(root.xy-(distance(root.xy,people.xy)<distance(root.xy,people.zw)?people.xy:people.zw)+vec2(.0001))*brush*v.y*.23;
+    if(bent){
+      ivec2 coord=ivec2(slice*17+int(v.x*16.+.5),int(spray.z)-1);
+      vec3 bend=texelFetch(bendTex,coord,0).xyz;
+      world+=bend*v.y*(.38+.62*v.y);
+    }
     brightness*=.94+.08*cos(phi);
   }
   gl_Position=project(world);
@@ -240,6 +259,7 @@ in vec3 world,uvw;
 in float brightness;
 in vec2 strokeUV;
 flat in int stem;
+flat in float maple;
 out vec4 ink;
 void main(){
   vec4 c=stem==1?vec4(.255,.16,.118,1.):texture(botany,uvw);
@@ -251,6 +271,18 @@ void main(){
   vec2 brush=texture(paperTex,strokeUV).rg;
   vec3 paint=c.rgb*brightness*tint*(.79+.26*brush.r+.16*brush.g);
   if(stem==1)paint*=.64+.61*texture(paperTex,vec2(world.z*.087,world.x+world.y)).r;
+  if(maple>0.&&stem==0){
+    float l=smoothstep(.122,.75,c.r*.76+c.g*.24+.22*(brush.g-.5)+.18*(.52-uvw.y)+
+        (maple==1.?.128:.049));
+    vec3 root=maple==1.?vec3(.195,.145,.067):vec3(.214,.046,.069);
+    vec3 mid=maple==1.?vec3(.985,.549,.09):vec3(.831,.075,.088);
+    vec3 end=maple==1.?vec3(1.19,.953,.33):vec3(1.09,.463,.177);
+    vec3 wash=mix(mix(root,mid,smoothstep(.01,.56,l)),end,smoothstep(.49,1.,l));
+    float thin=1.-smoothstep(.59,.8,uvw.y);
+    float leaf=smoothstep(.03,.15,c.g-c.b+.06*(.5-uvw.y));
+    paint=mix(paint,wash*brightness*tint,thin*(.45+.53*leaf));
+    dark*=1.-.6*thin;
+  }
   paint*=1.-wet*.16;
   if(uvw.z>5.5){
     float pool=smoothstep(.26,.712,brush.g+brush.r*.23);
@@ -361,7 +393,9 @@ void main(){
   vec3 blue=mix(vec3(.035,.107,.173),vec3(.142,.393,.441),day);
   float grazing=pow(1.-abs(ray.z),3.);
   blue=mix(blue,mix(vec3(.077,.151,.185),vec3(.233,.331,.424),smoothstep(0.,20.,d)),gold);
-  vec3 c=mix(blue,reflection,.275+.45*grazing);
+  float pool=smoothstep(18.,31.,-world.x)*(1.-smoothstep(52.,65.,-world.x));
+  blue=mix(blue,vec3(.092,.239,.181)*tint,pool);
+  vec3 c=mix(blue,reflection,.275+.45*grazing+pool*.165);
   c=mix(c,vec3(.179,.292,.355),gold*.28*(1.-shallow*.4));
   vec3 silt=mix(vec3(.107,.252,.232),vec3(.48,.384,.234),smoothstep(.22,.86,stain.g+.14*stain.r));
   c=mix(c,silt*tint,shallow*(.16+.42*(1.-grazing)));

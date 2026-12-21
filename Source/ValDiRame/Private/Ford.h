@@ -37,9 +37,8 @@ inline double bank(Point p)
     return std::abs(p.y - river(p.x)) - (5.0 + lake + 0.8 * std::sin(p.x / 7));
 }
 
-inline double terrain(Point p)
+inline double terrainAt(Point p, double d)
 {
-    const double d = bank(p);
     if (d < 0)
     {
         const double channel = ease((std::abs(p.x) - 4.0) / 18.0);
@@ -48,6 +47,8 @@ inline double terrain(Point p)
     const double hills = 2.8 + 1.55 * std::sin(p.x / 14) + 1.0 * std::cos(p.y / 9);
     return 0.72 * ease(d / 5.0) + hills * ease((d - 4) / 34.0);
 }
+
+inline double terrain(Point p) { return terrainAt(p, bank(p)); }
 
 struct Walker
 {
@@ -79,10 +80,12 @@ struct Ford
     double seconds = 0;
     double hour = 17.45;
     unsigned nextRing = 0;
+    // The host may add a walkable surface above the stream bed.
+    double (*floorAt)(Point) = terrain;
 
     static double immersion(int i) { return i == 0 ? 1.08 : 0.48; }
-    double feet(int i) const { return std::max(-immersion(i), terrain(bodies[i].xy)); }
-    bool swimming(int i) const { return terrain(bodies[i].xy) < -immersion(i); }
+    double feet(int i) const { return std::max(-immersion(i), floorAt(bodies[i].xy)); }
+    bool swimming(int i) const { return floorAt(bodies[i].xy) < -immersion(i); }
 
     // Resolve the actual displacement before generating stride, yaw or waves.
     template<class Resolve>
@@ -93,7 +96,7 @@ struct Ford
         const double norm = direction.length();
         if (norm < 0.001) return;
 
-        const double depth = -terrain(body.xy);
+        const double depth = -floorAt(body.xy);
         const double vmax = swimming(i) ? 1.75 : (depth > 0.0 ? 2.15 : speed);
         Point dest = body.xy + direction * (std::min(speed, vmax) * dt / std::max(1.0, norm));
         dest.x = std::clamp(dest.x, -Limit + 1, Limit - 1);
@@ -104,7 +107,7 @@ struct Ford
         body.xy = dest;
         body.stride += delta.length() * (i == 0 ? 4.0 : 5.8);
         body.yaw = std::atan2(delta.y, delta.x);
-        if (terrain(dest) < -0.02 && body.cooldown <= 0)
+        if (floorAt(dest) < -0.02 && body.cooldown <= 0)
         {
             ripples[nextRing++ % ripples.size()] = {dest, 0.0};
             body.cooldown = i == 0 ? 0.32 : 0.24;

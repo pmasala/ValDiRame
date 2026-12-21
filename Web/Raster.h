@@ -142,7 +142,7 @@ void speck(S s,float radius,Pixel c){
 constexpr int Tile=512;
 Pixel brushes[10][Tile*Tile];
 // Alpha-cutout botanical strokes, rendered in world space with a shared depth buffer.
-void foliage(V p,float size,float ratio,int kind,float gain,float sway,bool flip=false){
+void foliage(V p,float size,float ratio,int kind,float gain,float sway,bool flip=false,float left=0,float right=1){
     S b=cam.project(p);
     if(b.q<=0 || b.q>1.3f)return;
     S a=cam.project(p+V{0,0,size});
@@ -159,7 +159,7 @@ void foliage(V p,float size,float ratio,int kind,float gain,float sway,bool flip
         float bend=sway*(1-v/Tile);
         float start=b.x+(a.x-b.x)*(1-v/Tile)-w*.5f+bend;
         float trim=(kind<3 && v>350.f) ? .26f:0.f;
-        int x0=max(0,int(ceilf(start+w*trim))),x1=min(width,int(start+w*(1-trim)));
+        int x0=max(0,int(ceilf(start+w*max(left,trim)))),x1=min(width,int(ceilf(start+w*min(right,1-trim))));
         const int row=int(v)*Tile;
         const float step=Tile/w;
         float u=(x0-start)*step;
@@ -169,7 +169,12 @@ void foliage(V p,float size,float ratio,int kind,float gain,float sway,bool flip
             int k=clamp(int(u),0,Tile-1);
             Pixel c=brushes[kind][row+(flip ? Tile-1-k : k)];
             if((c>>24)<100)continue;
-            pixels[i]=(unpack(c)*m+add).pack();
+            Color leaf=unpack(c);
+            if(p.x<-18&&p.x>-59&&abs(p.y+2)<24&&(kind==1||kind==2||kind==5)&&v<350){
+                float light=sat((leaf.r-38)/156);
+                leaf=kind==1?mix(0x463018,0xffd24b,light*1.3f):mix(0x471327,0xff4b26,light);
+            }
+            pixels[i]=(leaf*m+add).pack();
             depth[i]=b.q;
         }
     }

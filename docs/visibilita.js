@@ -62,25 +62,28 @@ export function groundPatches(land){
 // Per-pass compaction never changes the original visibility thresholds.
 // Front and reflected views use independent Z bounds. The shadow camera
 // must retain off-camera casters. Skip uploads when the member list is stable.
-function plantBatch(gl,geometry,source,sides){
-  const data=new Float32Array(source.length);
-  const ids=new Uint32Array(source.length/7);
-  const {vao,buffer}=geometry(data.byteLength,28,true);
+function plantBatch(gl,geometry,source,sides,extra,flex=false){
+  const stride=extra?10:7,capacity=flex?256:source.length/7;
+  const data=new Float32Array(capacity*stride);
+  const ids=new Uint32Array(capacity);
+  const {vao,buffer}=geometry(data.byteLength,stride*4,true);
   let count=0;
   return function submit(members){
     let used=0,dirty=false;
     for(let j=0;j<members.length;j++){
       const i=members[j];
-      if(ids[used]!==i+1){
+      const index=extra?extra.ids[i/7]*3:0,base=used*stride;
+      if(ids[used]!==i+1||(extra&&data[base+9]!==extra.info[index+2])){
         dirty=true;ids[used]=i+1;
-        for(let k=0;k<7;k++)data[used*7+k]=source[i+k];
+        for(let k=0;k<7;k++)data[base+k]=source[i+k];
+        if(extra)for(let k=0;k<3;k++)data[base+7+k]=extra.info[index+k];
       }
       used++;
     }
     if(!used)return;
     if(dirty||used>count){
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,used*7));
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,used*stride));
     }
     count=used;
     gl.bindVertexArray(vao);
@@ -88,14 +91,15 @@ function plantBatch(gl,geometry,source,sides){
   };
 }
 
-export function grove(gl,geometry,list,layer){
+export function grove(gl,geometry,list,layer,extra=null){
   const source=new Float32Array(list);
-  const sides=[54,12,6][layer];
+  const sides=extra?12:[54,12,6][layer];
   const batches=Array.from({length:layer===2?1:3},(_,pass)=>({
-    close:plantBatch(gl,geometry,source,sides),
-    distant:pass===2||layer===2?null:plantBatch(gl,geometry,source,6)
+    close:plantBatch(gl,geometry,source,sides,extra),
+    live:extra?plantBatch(gl,geometry,source,6*16*2*2,extra,true):null,
+    distant:pass===2||layer===2?null:plantBatch(gl,geometry,source,6,extra)
   }));
-  const near=[],far=[],cells=new Map();
+  const near=[],far=[],live=[],cells=new Map();
   // Only short grass has a distance limit. Bucket once to avoid scanning
   // the entire valley every frame. Preserve source order within a view.
   let candidates=[],cellX,cellY;
@@ -120,22 +124,24 @@ export function grove(gl,geometry,list,layer){
         candidates.sort((a,b)=>a-b);
       }
     }
-    near.length=far.length=0;
+    near.length=far.length=live.length=0;
     for(let j=0;j<candidates.length;j++){
       const i=candidates[j],x=source[i],y=source[i+1],z=source[i+2],h=source[i+3];
+      const local=extra&&extra.info[extra.ids[i/7]*3+2]>0;
       if(pass===2){
-        if((x-centre[0])**2+(y-centre[1])**2<=60.1**2)near.push(i);
+        if((x-centre[0])**2+(y-centre[1])**2<=60.1**2)(local?live:near).push(i);
         continue;
       }
       const d2=(x-ex)**2+(y-ey)**2+(z-ez)**2;
       if(layer===2&&d2>39.01**2)continue;
-      // Worst gust is 1.31 * 1.34. Include the 23 cm contact displacement.
-      const radius=h*(source[i+4]*.5+(layer===0 ? .034 : .70))+.25;
+      // Worst gust is 1.31 * 1.34. Allow for the largest bend of a contacted spray.
+      const radius=h*(source[i+4]*.5+(layer===0 ? .034 : .70))+(local?.44:.25);
       if(!view.visible(x,y,(pass===1?-1:1)*(z+h*.5),radius,h*.5+.25))continue;
       if(layer!==2&&d2>74.01**2)far.push(i);
-      else near.push(i);
+      else (local?live:near).push(i);
     }
     batches[pass].close(near);
+    if(live.length)batches[pass].live(live);
     if(far.length)batches[pass].distant(far);
   };
 }

@@ -60,7 +60,7 @@ console.log('PASS viewport bounds and camera orbit');
 // Validate the scene the WebGL renderer consumes without requiring a GPU.
 // No graphics API is mocked here. Shader and interaction tests are separate.
 const {views}=await import('../docs/viste.js');
-assert.equal(views.length,4);
+assert.equal(views.length,7);
 const memory=w.memory.buffer;
 const floats=(ptr,length)=>new Float32Array(memory,ptr,length);
 const ground=floats(w.groundBuffer(),251*251*9);
@@ -92,7 +92,7 @@ for(const [i,[yaw,pitch,distance,name]] of views.entries()){
     assert.ok(n>0&&n<=65536&&n%3===0);
     assert.ok(w.ridgeCount()>0&&w.ridgeCount()<n&&w.ridgeCount()%3===0);
     assert.equal(read(2),0);assert.equal(read(0),0);
-    assert.equal(read(1),[17.45,8.65,15.8,21.4][i]);
+    assert.equal(read(1),[17.45,8.65,15.8,21.4,15.45,16.75,15.45][i]);
     assert.equal(read(6)<0,i===2);assert.equal(read(12)<0,i===2);
     const stream=floats(w.triangles(),n*6);
     assert.ok(stream.every(Number.isFinite));
@@ -120,3 +120,4 @@ await import('./companion.mjs');
 await import('./weather.mjs');
 await import('./performance.mjs');
 await import('./riva.mjs');
+await import('./vegetazione.mjs');

@@ -1,4 +1,37 @@
-# Val di Rame · versione web 0.6
+# Val di Rame · versione web 0.7
+
+## Ponte degli aceri e andature · 21 dicembre 2026
+
+La partenza resta sul guado. La veduta **5** mostra lo stagno, l’arco vermiglio e il padiglione sopra la sponda. Con **7** si parte all’imbocco del ponte, con **6** nel prato, al riparo dal vento. Il ponte usa 15.966 vertici statici insieme al giardino. La fotografia e il riferimento pittorico sono rimasti privati. La geometria, il colore, il movimento e l’audio sono generati dal gioco.
+
+Su terreno asciutto il viandante e il San Bernardo controllati dal giocatore raggiungono rispettivamente 7,2 e 8,4 m/s, con un passo di 2,45 m/s per entrambi. Il movimento effettivo dopo le collisioni determina la fase dei piedi e delle zampe. Il compagno sceglie una traiettoria parallela quando c’è spazio. Al contatto con un ostacolo si percorre prima il tratto libero, poi si usa la parte residua dello spostamento per scorrere lungo il bordo.
+
+La vegetazione usa due piani da 16 fasce per ciuffo. Il test di contatto tiene conto delle zone trasparenti, della quota, del vento e del movimento degli arti. La base resta ancorata. Il ritorno è più lento quando la pianta è bagnata. I tronchi restano rigidi. Il modello approssima gli ingombri di gambe, busto, zampe, petto e muso. Foglie singole, coda e lembi del mantello non hanno collisori individuali.
+
+| Prova | Evidenza della 0.7 | Limite o controllo ancora aperto |
+|---|---|---|
+| 01 · Riva | Ispezionate le catture a 1920 × 1080 all’alba, al tramonto e di notte, il ponte, le chiome e i riflessi. Corretta una chioma del giardino che copriva la gola dalla veduta 1 | Ricontrollare la composizione su telefono in verticale |
+| 02 · Raffica | Inversione e ripari superati. Con sagome opache di controllo, dopo 38 passi di simulazione, il viandante ha mosso solo una parte di 43 ciuffi lasciandone 21 vicini intatti. Per il cane i conteggi sono 60 e 11. Con sagome trasparenti nessuna deformazione. Verificati anche ritorno e silenzio da fermi | Con le vere pennellate, due ruoli e due velocità, picco di 170 righe attive su 256. In caso di saturazione si ignorano nuovi contatti fino al rilascio di una riga |
+| 03 · Guado | Verificati andata e ritorno, nuoto, scie, uscita e scrollata in entrambi i ruoli | Da riascoltare le transizioni in cuffia |
+| 04 · Compagno | 240 richiami riusciti, 85 deviazioni e 133.376 passi controllati. Sul ponte verificati attesa, richiamo asciutto, quota, parapetti e cambio di guida. Corretto il cane che tagliava la strada. Affiancamento verificato a 30, 60 e 120 Hz | I parapetti bloccano anche l’accesso dall’acqua sotto l’arco |
+| 05 · Fauna | Pesci e fauna restano nella simulazione esistente | Da misurare fuga e ritorno alla calma di una specie per ambiente |
+| 06 · Notte e ascolto | Controllati passaggio della mezzanotte, ciclo meteo, borgo e cattura notturna. Sintesi differente per legno ed erba | La verifica tecnica dell’audio non misura l’orientamento percepito |
+| 07 · Mappa | Sette partenze ripetibili. Indicati ponte e posizione sulla mappa. In Chrome verificati menu, tasti 5–7, corsa e cambio di personaggio nel percorso CPU | Area di 250 × 250 m, padiglione esterno. Restano da chiudere i due anelli di esplorazione |
+| 08 · Prestazioni | Prova completa a 1080p su driver software, 720 campioni e 90 di riscaldamento. Verificato il JSON versione 0.7 | Il traguardo dei 60 fps richiede ancora una prova su GPU fisica |
+
+### Verifiche e misure
+
+Rigenerato `docs/ford.wasm` con Zig 0.13.0. Superati i controlli sintattici JavaScript, `bash Tests/check.sh` e `node Web/check.mjs`, comprese le prove di [vegetazione e andature](Web/vegetazione.mjs). Picco di 46.617 vertici dinamici sulle sette vedute e di 49.053 su 65.536 ruotando la camera. Memoria lineare fissa di 52.166.656 byte. Unreal Editor non disponibile. La nuova scena e le andature riguardano il gioco web.
+
+Chrome remoto non offriva WebGL 2. Gli shader del gioco sono stati eseguiti separatamente con OpenGL ES 3, Mesa llvmpipe LLVM 19.1.7 su CPU. La prova della pagina prestazioni, avviata tramite adattatore locale con sincronizzazione a ogni fotogramma, ha condiviso la macchina con la registrazione. Media di 2,8 fps, p95 complessivo di 583,0 ms. P95 di 455,4 ms al guado, 667,9 ms nel bosco con pioggia e 425,3 ms nel borgo. Timer hardware assente. I dati servono per controllare il percorso di disegno e la raccolta dei campioni. Non stimano la frequenza su un PC con accelerazione grafica.
+
+Ripetuto il bosco piovoso senza registrazione concorrente, con lettura dei pixel dopo ogni disegno. Su 40 fotogrammi dopo 15 di riscaldamento, mediana di 282,6 ms e p95 di 449,7 ms. Il protocollo differisce dalla prova completa. Non si può attribuire lo scarto a un singolo intervento.
+
+La registrazione di gioco dura 21 secondi. Mostra panorama, attraversamento al passo e di corsa, prato e guado. Le immagini provengono dal renderer in esecuzione. Il video è campionato a 30 fotogrammi al secondo di simulazione, con audio stereo sintetizzato a 48 kHz. Questa cadenza appartiene al filmato esportato.
+
+**Prossimo intervento**. Ripetere la misura a 1080p su una GPU fisica, poi controllare l’appoggio di piedi e zampe riprendendo di lato la discesa dall’arco. Verificare anche la visibilità degli arti dietro il parapetto e il contatto in pendenza prima di ampliare il percorso.
+
+## Storico della versione web 0.6
 
 ## Il guado in acquerello · 21 dicembre 2026
 

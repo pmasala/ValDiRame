@@ -1,5 +1,6 @@
 #pragma once
 #include "Actors.h"
+#include "Bridge.h"
 namespace valley {
 void water(const rame::Ford& world){
     const int first=max(0,int(cam.horizon)+1);
@@ -96,7 +97,7 @@ void lamplight(){
         }
     }
 }
-float moveAmount[2],heading[2];
+
 V focus;
 float pairDistance=0,petTurn=0,petView=0;
 bool firstFrame=true;
@@ -132,6 +133,13 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
     // A wide, off-centre composition transitions continuously into pursuit.
     const float wide=smooth((distance-15.f)/10.f)*smooth((float(w)/h-.64f)/.77f)*(1-petView);
     eye=eye+V{sinf(yaw),-cosf(yaw),0}*(distance*.093f*wide);
+    if(bridgeView){
+        // Widen the view across the pool without moving either actor.
+        eye=eye-V{cosf(yaw),sinf(yaw),0}*(11.f*wide);
+        eye.z=lerp1(eye.z,2.24f,wide);
+        pitch-=.064f*wide;
+        yaw-=.058f*wide;
+    }
     camDistance=distance;
     cam.setup(w,h,eye,yaw,pitch+.224f*wide,focal);
     if(!gpu)memset(depth,0,width*height*sizeof(float));
@@ -139,16 +147,13 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
     if(gpu){mountains();mountainEnd=vertices;}
     village();
     if(!gpu){
+        footbridge();
         // Resolve foreground depth before spending time on the painted sky.
         forest(sim);terrain();mountains();paintSky();water(sim);
     }
     fish(sim);wildlife(sim);
     for(int i=0;i<2;++i){
         auto& body=sim.bodies[i];
-        float v=sat(float(partner.speed[i].length())/(i?1.18f:1.55f));
-        moveAmount[i]=lerp1(moveAmount[i],v,easeTime);
-        float a=body.yaw-heading[i];
-        heading[i]+=atan2f(sinf(a),cosf(a))*easeTime;
         Rig r({float(body.xy.x),float(body.xy.y),float(sim.feet(i))},heading[i]);
         if(i==0)traveller(r,body.stride,moveAmount[i],partner.swim[i]);
         else bernard(r,body.stride,moveAmount[i],partner.swim[i]);
@@ -209,6 +214,14 @@ API(plants) valley::Plant* plants(int low){return low?valley::patch:valley::wood
 API(plantCount) int plantCount(int low){return low?valley::tufts:valley::trees;}
 API(triangles) valley::Vertex* triangles(){return valley::mesh;}
 API(ridgeCount) int ridgeCount(){return valley::mountainEnd;}
+// Upload the static garden once, before the first dynamic frame.
+API(gardenMesh) int gardenMesh(){
+    using namespace valley;
+    vertices=0;overflow=false;gpu=true;
+    footbridge();
+    gpu=false;
+    return overflow?0:vertices;
+}
 API(sceneData) float* sceneData(){
     using namespace valley;
     const auto& c=cam;
@@ -228,6 +241,7 @@ API(gpuFrame) int gpuFrame(int w,int h,float yaw,float pitch,float distance,floa
 }
 API(preset) void preset(int view){
     reset();
+    valley::bridgeView=false;
     switch(view){
         case 1:
             world.bodies[1].yaw=-.46;
@@ -244,6 +258,24 @@ API(preset) void preset(int view){
             world.ripples[1]={world.bodies[1].xy,.18};
             world.nextRing=2;
             world.hour=15.8;
+            break;
+        case 5:
+            valley::bridgeView=true;
+            world.bodies[0]={{-48.58,-3.3},1.57};
+            world.bodies[1]={{-49.61,-2.05},1.37};
+            world.hour=15.45;
+            break;
+        case 6:
+            world.bodies[0]={{-17,14.4},0};
+            world.bodies[1]={{-16.5,13.1},0};
+            world.hour=16.75;
+            valley::sky.direction=2;
+            valley::sky.flow=0;
+            break;
+        case 7:
+            world.bodies[0]={{-48.51,-12.1},1.57};
+            world.bodies[1]={{-49.62,-11.67},1.52};
+            world.hour=15.45;
             break;
         case 4:
             world.bodies[0]={{30.5,21},.08};

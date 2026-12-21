@@ -145,4 +145,5 @@ export function paintTrees(wasm) {
     g.resetTransform();
     new Uint8Array(wasm.memory.buffer,wasm.texture(id),512*512*4).set(g.getImageData(0,0,512,512).data);
   }
+  wasm.silhouettes();
 }

@@ -1,5 +1,5 @@
 #pragma once
-#include "Ford.h"
+#include "Garden.h"
 #include <cstdint>
 
 // A metre grid is used only for planning. Actual motion, collision tests and
@@ -23,7 +23,7 @@ struct Obstacle {
         Point d=b-a;
         if(!y){
             double n=dot(d,d);
-            Point closest=a+d*(n>1e-12?std::clamp(-dot(a,d)/n,0.,1.):0);
+            Point closest=a+d*(n>1e-24?std::clamp(-dot(a,d)/n,0.,1.):0);
             return dot(closest,closest)<=rx*rx;
         }
         // Segment/rectangle separating axis. Axis-aligned bounds tested above.
@@ -61,7 +61,7 @@ struct Map {
             for(int j=0;j<8;j++)
                 if(inside({p.x+dx[j],p.y+dy[j]}))links[i]|=1<<j;
             // Crossing deeper, slower water is allowed but costs more.
-            cost[i]=float(1+std::clamp(-rame::terrain(p)*.64,0.,1.15));
+            cost[i]=float(1+std::clamp(-garden::walk(p)*.64,0.,1.15));
         }
     }
     void add(Obstacle o){
@@ -76,19 +76,31 @@ struct Map {
                 if(o.hits(a,{a.x+dx[j],a.y+dy[j]},.10))links[k]&=~(1<<j);
         }
     }
-    // A sliding attempt is accepted only if it clears every collider and
-    // stays within the requested distance, including at the map boundary.
+    // Find the earliest contact along the swept segment, independently of
+    // insertion order. Travel to that point before sliding the unused part.
     Point slide(Point from,Point to,Point other)const{
         const Obstacle peer{other,.94,0};
-        for(int j=0;j<3;j++){
-            auto block=hit(from,to);
-            if(!block&&peer.hits(from,to))block=&peer;
-            if(!block)return to;
-            Point n=block->normal(from),d=to-from;
-            to=from+d-n*std::min(0.,dot(n,d));
+        auto first=[&](Point a,Point b)->const Obstacle*{
+            return peer.hits(a,b)?&peer:hit(a,b);
+        };
+        Point p=from;
+        for(int j=0;j<3;++j){
             to.x=std::clamp(to.x,-124.,124.);to.y=std::clamp(to.y,-124.,124.);
+            auto block=first(p,to);
+            if(!block)return j&&first(from,to)?p:to;
+            Point d=to-p;
+            if(dot(d,d)<1e-14)break;
+            double lo=0,hi=1;
+            for(int k=0;k<16;++k){
+                double mid=(lo+hi)*.5;
+                if(auto q=first(p,p+d*mid)){hi=mid;block=q;}
+                else lo=mid;
+            }
+            p=p+d*std::max(0.,lo-1e-5);
+            Point n=block->normal(p),rest=to-p;
+            to=to-n*std::min(0.,dot(n,rest));
         }
-        return from;
+        return p;
     }
     int connect(Point p)const{
         int node=-1;

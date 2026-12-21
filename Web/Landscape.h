@@ -2,8 +2,8 @@
 #include "Raster.h"
 
 namespace valley {
-float ground(float x,float y){return float(rame::terrain({x,y}));}
-float edge(float x,float y){return float(rame::bank({x,y}));}
+float ground(float x,float y){return float(garden::bed({x,y}));}
+float edge(float x,float y){return float(garden::bank({x,y}));}
 V at(float x,float y){return {x,y,ground(x,y)};}
 
 float valueNoise(float x,float y){
@@ -15,7 +15,9 @@ uint8_t clouds[256][512];
 struct Land {V p; Color col; S s;};
 Land land[251][251];
 struct Plant {V p; float h,w,g; int kind;};
-Plant wood[860],patch[7900]; int trees=0,tufts=0;
+constexpr int MaxPlants=42000;
+Plant wood[860],patch[MaxPlants]; int trees=0,tufts=0,coarse=0;
+#include "Contact.h"
 static_assert(sizeof(Land)==36 && sizeof(Plant)==28);
 constexpr int Segments=360;
 V ridge[4][Segments][4];
@@ -108,7 +110,7 @@ void prepare(){
     };
     for(int i=0;i<920&&trees<800;i++){
         float x=rnd()*244-122,y=rnd()*244-122;
-        if(edge(x,y)<3 || (x>-25 && x<38 && abs(y)<23) || (x>30&&x<70&&y>5&&y<34))continue;
+        if(rame::bank({x,y})<3 || (x>-25 && x<38 && abs(y)<23) || (x>30&&x<70&&y>5&&y<34))continue;
         float h=4+rnd()*14;
         int kind=(abs(y)>44||x>56||rnd()<.15f)?3:int(rnd()*3);
         trunk(x,y,h,kind,.74f+rnd()*.47f);
@@ -132,7 +134,7 @@ void prepare(){
     for(int i=0;i<8000&&tufts<5300;i++){
         float x=rnd()*244-122,y=rnd()*244-122;
         if(i<1950){x=rnd()*46-24;y=rnd()*40-16;}
-        float d=edge(x,y);
+        float d=rame::bank({x,y});
         if(d<.38f || (x>4 && abs(y-22-2*sinf(x*.16f))<1.28f))continue;
         bool bush=rnd()<.16f && d>2 && (x<-16||x>7||abs(y)>13);
         float h=bush ?.63f+rnd()*1.32f:.16f+rnd()*.36f;
@@ -147,9 +149,78 @@ void prepare(){
     // Smaller wild grass at the edge of the wood, shared by both renderers.
     for(int i=0;i<3200&&tufts<7900;i++){
         float x=-35+(rnd()-.5f)*61,y=-45+(rnd()-.5f)*50;
-        if(edge(x,y)<.4f)continue;
+        if(rame::bank({x,y})<.4f)continue;
         patch[tufts++]={at(x,y),.16f+.33f*rnd(),2.6f,.68f+.29f*rnd(),6+int(3.13f*rnd())};
     }
+    // Thin the inlet after seeding, so the forest elsewhere keeps its original layout.
+    int n=0;
+    for(int i=0;i<trees;++i){
+        auto p=wood[i].p;
+        if(garden::clearPath({p.x,p.y})||edge(p.x,p.y)<1.1f)continue;
+        if(p.x<-20&&p.x>-63&&abs(p.y+3)<24)continue;
+        wood[n++]=wood[i];
+    }
+    trees=n;
+    n=0;
+    for(int i=0;i<tufts;++i){
+        auto p=patch[i].p;
+        if(!garden::clearPath({p.x,p.y})&&edge(p.x,p.y)>.37f)patch[n++]=patch[i];
+    }
+    tufts=n;
+    // Overlapping tiers: shaded evergreens behind the rail, amber on the hill,
+    // a low cascade of scarlet crowns on the opposite bank.
+    for(int i=0;i<38;++i){
+        float x=-63+7*rnd(),y=-24+48*rnd();
+        if(edge(x,y)>1.3f&&!garden::clearPath({x,y}))
+            trunk(x,y,10+11*rnd(),i%3?0:3,.62f+.34f*rnd());
+    }
+    trunk(-53,7.3f,6.3f,2,1.08f);
+    trunk(-49,9.5f,6,1,1.24f);
+    trunk(-51,24,16,0,.91f);
+    trunk(-46,19,10,1,1.02f);
+    trunk(-45,6.8f,4.6f,1,1.21f);
+    trunk(-51,-14.5f,14,2,1.18f);
+    trunk(-47,-11.2f,8.2f,2,1.1f);
+    trunk(-44,-11.9f,5.1f,2,1.31f);wood[trees-1].w=1.43f;
+    trunk(-45,-13,6.9f,2,1.22f);
+    trunk(-54,5.7f,5,1,1.21f);
+    trunk(-43,-14.1f,14,2,1.15f);
+    trunk(-42,-17,18,0,.83f);
+    trunk(-30,11.8f,15,1,1.04f);
+    trunk(-25,8.6f,9,0,.71f);
+    trunk(-24,-13.7f,10,2,1.04f);
+    trunk(-20,2.3f,9.5f,1,1.41f);wood[trees-1].w=1.75f;
+    trunk(-22,-11.24f,8.9f,2,1.36f);wood[trees-1].w=1.87f;
+    trunk(-26,-16,10.8f,2,1.23f);wood[trees-1].w=1.45f;
+    trunk(-59,4.4f,12,0,.7f);
+    trunk(-62,4,18,3,.77f);
+    trunk(-62,6,13,0,.7f);
+    trunk(-57,6,8.9f,2,1.21f);
+    for(int i=0;i<124;++i){
+        float x=-58+35*rnd(),y=rame::river(x)+(i%2?1:-1)*(2+16*rnd());
+        if(edge(x,y)<.25f||garden::clearPath({x,y}))continue;
+        patch[tufts++]={at(x,y),.6f+1.6f*rnd(),1.89f,.91f+.19f*rnd(),4+i%2};
+    }
+    // A dense verge along the trunk approach. Leave both starting marks clear.
+    for(int i=0;i<245;i++){
+        float x=-16.1f+7.13f*rnd(),y=11.6f+4.8f*rnd();
+        patch[tufts++]={at(x,y),.46f+.47f*rnd(),1.42f,.93f+.27f*rnd(),6+i%4};
+    }
+    // A shadowed fringe of leaves at the water's edge frames the view.
+    for(int i=0;i<8;i++){
+        float x=-19.2f+.31f*i,y=2.35f+.48f*sinf(i);
+        patch[tufts++]={at(x,y),1.45f+.83f*noise(i,69),1.85f,.85f+.37f*noise(i,19),4};
+    }
+    coarse=tufts;
+    // The finer GPU strokes now live in the same spatial index.
+    seed=67234;
+    for(int i=0;i<31500&&tufts<MaxPlants;i++){
+        float x=(rnd()-.5f)*(i<12500?95:247),y=(rnd()-.5f)*(i<12500?115:247);
+        if(edge(x,y)<.36f||garden::clearPath({x,y})||
+            (x>4&&x<70&&abs(y-22-2*sinf(x*.16f))<1.46f))continue;
+        patch[tufts++]={at(x,y),.16f+rnd()*.29f,2.4f,.69f+.38f*rnd(),6+int(rnd()*3.21f)};
+    }
+    contact::indexPlants();
 }
 void atmosphere(){
     float phase=(clockHour-6)*TwoPi/24;
@@ -330,14 +401,25 @@ void forest(const rame::Ford& world){
         float d=dot(b.p-cam.pos,cam.forward);
         if(d<1.25f||d>(b.kind<6?80:34))continue;
         if(abs(dot(b.p-cam.pos,cam.right))>d*.85f+b.h*2)continue;
-        float h=b.h,shift=0;
-        for(auto& body:world.bodies){
-            float dx=b.p.x-body.xy.x,dy=b.p.y-body.xy.y;
-            float push=sat(1-dx*dx-dy*dy);
-            h*=1-.56f*push;shift+=.24f*push*(dy>0?1:-1);
-        }
+        if(i>=coarse&&d>11)continue;
         float wave=gust(b.p.x,b.p.y)*(.96f+.38f*sinf(wind-.53f*b.p.y+.19f*b.p.x))*(.96f*cam.right.y+.28f*cam.right.x);
-        foliage(b.p+V{0,0,-.045f},h,b.w,b.kind,b.g,cam.focal/d*(shift+wave*h*.39f),i&1);
+        auto info=contact::info[i];
+        for(int face=0;face<2;face++){
+            float side=face?(-info.y*cam.right.x+info.x*cam.right.y):(info.x*cam.right.x+info.y*cam.right.y);
+            if(abs(side)<.16f)continue;
+            int n=info.row?contact::N:1;
+            for(int k=0;k<n;k++){
+                V bend{};
+                if(info.row){
+                    auto col=&contact::bends[int(info.row)-1][face*(n+1)];
+                    bend=(col[k].offset+col[k+1].offset)*.5f;
+                }
+                float shift=dot(bend,cam.right)+wave*b.h*.39f,h=b.h+bend.z;
+                int part=side<0?n-1-k:k;
+                foliage(b.p+V{0,0,-.047f},h,b.w*abs(side)*b.h/h,b.kind,b.g,cam.focal/d*shift,
+                        side<0,float(part)/n,float(part+1)/n);
+            }
+        }
     }
 }
 }

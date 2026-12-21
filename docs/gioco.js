@@ -53,11 +53,13 @@ function drawMap(){
     g.fillStyle=d<0?'#477576':d<2?'#e4be84':d>24?'#728058':'#adb273';
     g.fillRect(320+y*2.52,320-x*2.52,3.2,3.2);
   }
+  g.fillStyle='#ae3824';
+  g.fillRect(291,439,44,9);
   g.fillStyle='#854023';
   for(let j=0;j<8;j++)g.fillRect(314+2.52*wasm.house(j,1),314-2.52*wasm.house(j,0),12,12);
   g.textAlign='center';g.fillStyle='#ffefd2';g.font='600 25px Georgia, serif';
   g.shadowColor='#20281e';g.shadowBlur=6;g.shadowOffsetY=2;
-  for(let [x,y,text] of [[320,101,'Lago'],[475,190,'Borgo'],[247,320,'Guado'],[137,474,'Bosco'],[317,29,'N']])g.fillText(text,x,y);
+  for(let [x,y,text] of [[320,101,'Lago'],[475,190,'Borgo'],[247,320,'Guado'],[137,474,'Bosco'],[353,497,'Ponte degli aceri'],[317,29,'N']])g.fillText(text,x,y);
   g.shadowBlur=0;g.shadowOffsetY=0;
   let id=wasm.readState(2);
   const gold=coord(positions[1-id]),self=coord(positions[id]);
@@ -92,7 +94,7 @@ function visit(id,silent=false){
   const [yaw,elevation,distance,name]=views[id-1];
   release();flags=0;prevTime=0;
   wasm.preset(id);az=yaw;pitch=elevation;zoom=distance;closeUp=0;
-  targetZoom=zoom;landscape=id===1;
+  targetZoom=zoom;landscape=id===1||id===5;
   updateClimateUI();
   if(!silent)toast(name);
 }
@@ -110,7 +112,7 @@ function updateClimateUI(){
 }
 function action(key){
   if(!wasm)return;
-  if(/^Digit[1-4]$/.test(key)){visit(Number(key.at(-1)));if(paused)panel.close();return;}
+  if(/^Digit[1-7]$/.test(key)){visit(Number(key.at(-1)));if(paused)panel.close();return;}
   if(key==='KeyM'||key==='Escape'){document.body.classList.remove('quiet');pause(key==='KeyM');return;}
   if(paused&&!['KeyR','KeyQ','KeyN','KeyL','KeyV'].includes(key))return;
   switch(key){
@@ -162,7 +164,7 @@ $('wait').onclick=()=>{action('KeyQ');panel.close()};
 $('resume').onclick=$('dismiss').onclick=()=>panel.close();
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||!wasm)return;
-  if(paused){if(e.code==='KeyM')panel.close();else if(!e.repeat&&/^Digit[1-4]$/.test(e.code))action(e.code);return}
+  if(paused){if(e.code==='KeyM')panel.close();else if(!e.repeat&&/^Digit[1-7]$/.test(e.code))action(e.code);return}
   if(e.code.startsWith('Arrow')||e.code==='Escape')e.preventDefault();
   if(!e.repeat)action(e.code);keys.add(e.code);
 });
@@ -236,7 +238,7 @@ function dogHud(){
 function hud(){
   dogHud();
   const h=wasm.readState(1),p=positions[wasm.readState(2)];
-  const label=p.x>30&&p.x<74&&p.y>13&&p.y<38?'Borgo di rame':p.x>58&&Math.abs(p.y)<40?'Lago di luce':Math.abs(p.y)>32?'Il bosco':wasm.bank(p.x,p.y)<1?'Il fiume':Math.hypot(p.x,p.y)<24?'Il guado':'La radura';
+  const label=Math.hypot(p.x+49,p.y+2.66)<15?'Ponte degli aceri':p.x>30&&p.x<74&&p.y>13&&p.y<38?'Borgo di rame':p.x>58&&Math.abs(p.y)<40?'Lago di luce':Math.abs(p.y)>32?'Il bosco':wasm.bank(p.x,p.y)<1?'Il fiume':Math.hypot(p.x,p.y)<24?'Il guado':'La radura';
   if($('place').textContent!==label)$('place').textContent=label;
   const stamp=String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h*60+1e-5)%60).padStart(2,'0');
   if($('hour').querySelector('time').textContent!==stamp){

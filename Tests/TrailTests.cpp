@@ -19,7 +19,11 @@ int main(){
     check(!map.clear({4,2.34},{6,2.34})&&map.clear({4,2.30},{6,2.30}),"edge of a trunk");
     Point from{-3,1},toward{-.5,2};
     Point slid=map.slide(from,toward,{8,8});
-    check(slid.x==-3&&slid.y==2,"slide along wall without penetration");
+    check(slid.x< -2.84&&slid.x> -2.841&&slid.y==2,"slide along wall without penetration");
+    Point stop=map.slide({-5,0},{9,0},{-2,0});
+    check(stop.x< -2.94&&stop.x> -2.941,"nearer companion takes priority over wall");
+    stop=map.slide({0,3},{12,3},{8,3});
+    check(stop.x<4.32&&stop.x>4.319,"swept sprint stops at trunk before companion");
     Point home{9,0},p{-9,0};
     for(int i=0;i<20&&!map.clear(p,home);i++){
         auto next=planner.waypoint(map,p,home);

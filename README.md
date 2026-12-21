@@ -2,9 +2,13 @@
 
 Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. Puoi attraversare il guado, seguire il corso d'acqua verso il lago o esplorare il borgo. La prima area misura 250 × 250 metri.
 
-## Gioca nel browser · versione 0.6
+## Gioca nel browser · versione 0.7
 
-Per osservare la luce sulle nuove creste, premi **1**, nascondi i comandi con **I** e trascina leggermente il paesaggio. Avvicinati con la rotellina, poi inverti il vento con **L**. Guarda come si muovono il bordo del mantello e il pelo del cane. Premi **3** per entrare nel guado e osservare il fondo in acqua bassa e le scie che si allargano nella corrente.
+Premi **5** per guardare il Ponte degli aceri dallo stagno, oppure **7** per partire all’imbocco. Avanza con **W**, poi tieni premuto **Maiusc** per passare alla corsa. Il San Bernardo ti affianca quando c’è spazio. Con **C** puoi guidarlo e osservare il passaggio dal trotto al galoppo. Attiva l’audio con **B** per sentire il legno sotto i passi.
+
+Con **6** riparti nel prato in aria calma. Attraversalo al passo, poi di corsa. Guarda come si scostano le porzioni di erba e arbusti toccate da gambe e zampe, poi si rialzano. Per provare un solo personaggio alla volta, lascia il compagno in attesa con **Q** e richiamalo con **E**.
+
+Per osservare la luce sulle creste, premi **1**, nascondi i comandi con **I** e trascina leggermente il paesaggio. Avvicinati con la rotellina, poi inverti il vento con **L**. Guarda come si muovono il bordo del mantello e il pelo del cane. Premi **3** per entrare nel guado e osservare il fondo in acqua bassa e le scie che si allargano nella corrente.
 
 La veduta di partenza abbraccia le due rive. Con **I** nascondi i comandi e con **F** passi allo schermo intero. Al primo passo la camera si avvicina. Premi **V** per riprendere la visuale panoramica. Con **N** fai arrivare la pioggia e con **L** inverti il vento. Le transizioni richiedono qualche secondo.
 
@@ -23,6 +27,7 @@ Apri [Val di Rame in locale](http://127.0.0.1:8080/). Sul computer usa **WASD** 
 | Comando web | Azione |
 | --- | --- |
 | 1 / 2 / 3 / 4 | Riva al tramonto / Bosco / Guado / Borgo di notte |
+| 5 / 6 / 7 | Ponte degli aceri / Erba alta / Sul ponte |
 | Maiusc | Corri |
 | C | Passa dal viandante al San Bernardo |
 | Q / E | Attendi o segui / Richiama |
@@ -36,7 +41,7 @@ Apri [Val di Rame in locale](http://127.0.0.1:8080/). Sul computer usa **WASD** 
 | M / B / F | Mappa / Audio / Schermo intero |
 | Esc / R | Pausa e guida / Riparti dal guado |
 
-La simulazione in C++ è condivisa con il progetto Unreal. Il browser sceglie WebGL 2 per ombre, riflessi e luce nella foschia. Se manca il supporto grafico, il gioco continua con il renderer software in WebAssembly. Premi **Esc** per controllare il renderer, il dispositivo segnalato dal browser o il motivo del passaggio alla CPU. In pausa puoi anche cambiare il meteo, il vento e la visuale, oppure ripartire da una delle quattro vedute. Ogni veduta ripristina anche il compagno e l'orario. Consulta le [istruzioni di compilazione e distribuzione](Web/README.md) e lo [stato delle verifiche](STATO.md).
+La simulazione in C++ è condivisa con il progetto Unreal. Il browser sceglie WebGL 2 per ombre, riflessi e luce nella foschia. Se manca il supporto grafico, il gioco continua con il renderer software in WebAssembly. Premi **Esc** per controllare il renderer, il dispositivo segnalato dal browser o il motivo del passaggio alla CPU. In pausa puoi anche cambiare il meteo, il vento e la visuale, oppure ripartire da una delle sette vedute. Ogni veduta ripristina anche il compagno e l'orario. Consulta le [istruzioni di compilazione e distribuzione](Web/README.md) e lo [stato delle verifiche](STATO.md).
 
 ### Misura gli FPS a 1080p
 

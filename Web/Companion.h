@@ -4,6 +4,12 @@
 namespace trail {
 enum Action { Follow, Explore, Sniff, Wait, Return, Shake, Pet, Swim };
 struct Companion {
+    static constexpr double Sprint[2]={7.2,8.4};
+    double trot=0;
+    // Ground distance per full cycle, shared with the articulated feet.
+    double cycle(int i)const{
+        return i ? 1.12+.48*trot+1.68*run[1] : 1.57+2.18*run[0];
+    }
     Point speed[2]{},waypoint{},lastGoal{},outing{};
     double routeTimer=0,outingTimer=0,idle=0,pet=0,shake=0,wet=0,called=0;
     double nose=0,attention=0,swim[2]{},run[2]{},stroke=0;
@@ -37,7 +43,7 @@ struct Companion {
         double side=(trip++%2)?-1.:1.;
         for(double turn:{.53,-.42,1.08,-1.24,2.1}){
             Point p=walker.xy+forward(walker.yaw+turn*side)*(3.85+.65*(trip%3));
-            if(Map::inside(p)&&rame::bank(p)>.65&&map.clear(p,p)&&map.connect(p)>=0){
+            if(Map::inside(p)&&garden::bank(p)>.65&&map.clear(p,p)&&map.connect(p)>=0){
                 outing=p;outingTimer=5.1;return;
             }
         }
@@ -55,16 +61,16 @@ struct Companion {
         }
         lastGoal=goal;routeTimer=.52;
         bool direct=map.clear(from,goal);
-        if(direct&&shallow&&(from-goal).length()>7&&rame::bank(from)>0&&rame::bank(goal)>0){
+        if(direct&&shallow&&(from-goal).length()>7&&garden::bank(from)>0&&garden::bank(goal)>0){
             // Prefer a broad, gentle entry nearby, while allowing lake swims.
             double low=0;
-            for(int i=1;i<8;i++)low=std::min(low,rame::terrain(from+(goal-from)*(i/8.)));
+            for(int i=1;i<8;i++)low=std::min(low,garden::walk(from+(goal-from)*(i/8.)));
             if(low<-rame::Ford::immersion(1)){
                 double best=(from-goal).length()-low*2.7;
                 Point ford=goal;
                 for(int x=-9;x<=9;x+=3){
                     Point q{double(x),rame::river(x)};
-                    double depth=-rame::terrain(q);
+                    double depth=-garden::walk(q);
                     if(depth>rame::Ford::immersion(1))continue;
                     double score=(q-from).length()+(goal-q).length()+depth*2.7;
                     if(score<best&&map.clear(from,q)&&map.clear(q,goal)){best=score;ford=q;}
@@ -84,7 +90,8 @@ struct Companion {
         Point from=sim.bodies[i].xy,delta=desired-speed[i];
         // The large dog takes a moment to transfer its weight. Brake harder at
         // a turn and discard blocked velocity instead of building up pressure.
-        double limit=(autoPilot?23.:18.)*dt;
+        bool braking=dot(delta,speed[i])<0;
+        double limit=(braking?32.:autoPilot?24.:18.)*dt;
         speed[i]=speed[i]+unit(delta)*std::min(delta.length(),limit);
         double v=speed[i].length();
         double stride=sim.bodies[i].stride;
@@ -93,7 +100,7 @@ struct Companion {
         });
         // Longer running strides, still based on actual progress along the ground.
         auto& body=sim.bodies[i];
-        body.stride=stride+(body.stride-stride)/(1+run[i]*(i?.49:.25));
+        body.stride=stride+(body.xy-from).length()*6.28318530718/cycle(i);
         if(dt>0)speed[i]=(body.xy-from)*(1/dt);
     }
 
@@ -106,31 +113,41 @@ struct Companion {
         decay(pet);decay(called);decay(shake);decay(outingTimer);
         if(in.direction.length()>.05){pet=0;if(lead)shake=0;}
         Point input=in.direction*(1/std::max(1.,in.direction.length()));
-        walk(sim,map,lead,input*(in.run?5.2:2.45),dt,false);
+        walk(sim,map,lead,input*(in.run?Sprint[lead]:2.45),dt,false);
         Point gap=leader.xy-pal.xy;
         double distance=gap.length();
         if(distance>8.5)shake=0;
         if(sim.waiting||(!lead&&shake>0)){
             speed[other]={};pal.cooldown-=dt;
         }else{
-            bool exploring=free&&!lead&&distance<8&&rame::bank(leader.xy)>0;
+            bool exploring=free&&!lead&&distance<8&&garden::bank(leader.xy)>0;
             if(exploring&&(outingTimer<=0||(outing-leader.xy).length()>6.5))chooseOuting(sim,map);
             Point goal=exploring?outing:leader.xy;
-            // Keep the dog offset on the open trail. At a wall, target the
-            // walker so a point on the wrong side of a facade cannot trap it.
-            if(!lead&&!exploring&&!pet&&speed[lead].length()>.8&&distance<6){
-                Point side=left(unit(speed[lead]));
-                Point next=goal+side*(dot(side,gap)>0?-1.03:1.03);
-                if(map.clear(goal,next)&&map.clear(pal.xy,next))goal=next;
+            // Maintain a parallel track when there is room on both sides.
+            // Predict the next footfall so the follower need not stop and
+            // sprint to make up the gap on every turn or change of pace.
+            bool alongside=false;
+            Point ahead=unit(speed[lead]),across=left(ahead);
+            if(!exploring&&!pet&&speed[lead].length()>.2&&distance<5){
+                Point lane=goal+across*(dot(across,gap)>0?-1.15:1.15);
+                Point look=lane+ahead*std::min(.9,speed[lead].length()*.16);
+                if(map.clear(goal,lane)&&map.clear(pal.xy,look)&&map.clear(pal.xy,lane)){
+                    goal=lane;alongside=true;
+                }
             }
             Point next=steer(map,search,pal.xy,goal,dt,!lead&&!exploring);
             double remain=(next-pal.xy).length();
             double stop=detour?.015:exploring?.20:pet?1.12:1.36;
-            double target=std::clamp((remain-stop)*(detour?6.:3.5),0.,called?6.4:exploring?3.75:5.95);
+            double target=std::clamp((remain-stop)*(detour?6.:3.5),0.,called?8.85:exploring?3.75:8.65);
             Point aim=unit(next-pal.xy)*target;
-            // Yield sideways when the player turns and walks towards the dog.
-            if(distance<1.6&&!pet&&dot(gap,speed[lead])<-.05){
-                Point side=left(unit(gap));
+            if(alongside&&!detour&&!crossing){
+                aim=speed[lead]+(goal-pal.xy-speed[lead]*dt)*3.2;
+                aim=aim*(8.65/std::max(8.65,aim.length()));
+            }
+            // Yield only inside the player's path. A companion already in
+            // the other lane must not step across the leader on the bridge.
+            if(distance<1.6&&!pet&&dot(gap,speed[lead])<-.05&&std::abs(dot(across,gap))<.88){
+                Point side=across*(dot(across,gap)>0?-1.:1.);
                 if(!map.clear(pal.xy,pal.xy+side*.65))side=side*(-1);
                 aim=side*3.1-unit(gap)*1.3;
             }
@@ -148,7 +165,7 @@ struct Companion {
 
         double feet=sim.feet(1);
         if(feet<-.12){soaked=true;wet=1;shake=0;}
-        else if(soaked&&feet>.10&&rame::bank(dog.xy)>.95&&
+        else if(soaked&&feet>.10&&garden::bank(dog.xy)>.95&&
                 (!lead||resting)&&!called&&!pet&&distance<4.2){
             soaked=false;shake=1.05;++shakes;
         }
@@ -161,7 +178,12 @@ struct Companion {
         blend(stroke,pet>.15&&pet<1.86&&(dog.xy-human.xy).length()<1.38,8.);
         for(int i=0;i<2;++i){
             blend(swim[i],sim.swimming(i),7.);
-            blend(run[i],speed[i].length()>3.25,8.);
+            double v=speed[i].length();
+            auto approach=[&](double& amount,double a,double b){
+                amount+=(rame::ease((v-a)/(b-a))-amount)*(1-std::exp(-dt*12.));
+            };
+            if(i)approach(trot,1.1,2.8);
+            approach(run[i],i?3.6:2.65,i?6.8:5.7);
         }
         action=pet?Pet:shake?Shake:sim.waiting?Wait:sim.swimming(1)?Swim:
             called&&distance>1.65?Return:sniff?Sniff:free?Explore:Follow;

@@ -47,7 +47,7 @@ function verify(){
   for(let i=0;i<4;i+=2){
     const x=p[i],y=p[i+1];
     assert.ok(Math.abs(x)<=124&&Math.abs(y)<=124);
-    if(previous)assert.ok(Math.hypot(x-previous[i],y-previous[i+1])<=6.40001*delta,'teleport');
+    if(previous)assert.ok(Math.hypot(x-previous[i],y-previous[i+1])<=8.85001*delta,'teleport');
     for(const [a,b] of homes)assert.ok(Math.abs(x-a)>=2.84||Math.abs(y-b)>=2.54,'wall penetration');
     for(const [a,b,rad] of buckets.get(key(x,y))??[])assert.ok(Math.hypot(x-a,y-b)>=rad-1e-8,'trunk penetration');
   }

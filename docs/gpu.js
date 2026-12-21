@@ -31,6 +31,7 @@ export function createRenderer(gl,w){
     ['shadowTex','botany','mirrorTex','canvasTex','depthTex','bankTex','windTex','paperTex'].forEach((name,unit)=>{
       if(loc(name)!==null)gl.uniform1i(loc(name),unit);
     });
+    if(loc('bendTex')!==null)gl.uniform1i(loc('bendTex'),9);
     const send=(type,name,...args)=>{
       if(loc(name)!==null)gl[type](loc(name),...args);
     };
@@ -54,6 +55,11 @@ export function createRenderer(gl,w){
       gl.vertexAttribPointer(i,i===1&&instances?4:3,gl.FLOAT,false,stride,i*12);
       if(instances)gl.vertexAttribDivisor(i,1);
     }
+    if(instances&&stride===40){
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2,3,gl.FLOAT,false,stride,28);
+      gl.vertexAttribDivisor(2,1);
+    }
     return {vao,buffer};
   }
   const land=floats(w.groundBuffer(),251*251*9);
@@ -62,6 +68,8 @@ export function createRenderer(gl,w){
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ground.indices,gl.STATIC_DRAW);
   const mesh=geometry(65536*24,24);
+  const gardenSize=w.gardenMesh();
+  const garden=geometry(floats(w.triangles(),gardenSize*6),24);
   const stones=riverStones(w);
   const shore=geometry(stones.vertices,24);
   const atlas=gl.createTexture(),array=gl.TEXTURE_2D_ARRAY;
@@ -73,29 +81,30 @@ export function createRenderer(gl,w){
   gl.texParameteri(array,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.generateMipmap(array);
 
-  const groups=[[],[],[]];
+  const groups=[[],[],[]],ids=[[],[],[]];
+  const info=floats(w.plantInfo(),w.plantCount(1)*3);
   for(let layer=0;layer<=1;layer++){
     const n=w.plantCount(layer),p=w.plants(layer),buf=floats(p,n*7),ints=new Int32Array(mem,p,n*7);
     for(let i=0;i<n*7;i+=7){
       const k=ints[i+6];
-      groups[k<4?0:k<6?1:2].push(...buf.subarray(i,i+6),k);
+      const group=k<4?0:k<6?1:2;
+      if(layer)ids[group].push(i/7);
+      groups[group].push(...buf.subarray(i,i+6),k);
     }
   }
-  // Scatter fine tufts on dry cells, querying the C++ terrain heights.
-  let seed=67234;
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  for(let i=0;i<31500;i++){
-    const x=(random()-.5)*(i<12500?95:247),y=(random()-.5)*(i<12500?115:247);
-    if(w.bank(x,y)<.36|| (x>4&&x<70&&Math.abs(y-22-2*Math.sin(x*.16))<1.46))continue;
-    groups[2].push(x,y,w.height(x,y),.16+random()*.29,2.4,.69+.38*random(),6+Math.floor(random()*3.21));
-  }
-  const groves=groups.map((list,i)=>grove(gl,geometry,list,i));
+  const groves=groups.map((list,i)=>grove(gl,geometry,list,i,i?{info,ids:ids[i]}:null));
   const homes=new Float32Array(24);
   for(let i=0;i<8;i++){
     const x=w.house(i,0),y=w.house(i,1);
     homes.set([x,y,w.height(x,y)],3*i);
   }
   const target=gl.TEXTURE_2D;
+  // Two sprays, 17 control points each. Only upload rows with live springs.
+  const bends=gl.createTexture();
+  texture(9,target,bends);
+  gl.texImage2D(target,0,gl.RGBA32F,34,256,0,gl.RGBA,gl.FLOAT,null);
+  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   // Map signed distance to the shoreline into one byte, ±4 metres.
   const bank=new Uint8ClampedArray(251*251);
   for(let y=0;y<251;y++)for(let x=0;x<251;x++)bank[y*251+x]=(w.bank(x-125,y-125)+4)*255/8;
@@ -161,6 +170,11 @@ export function createRenderer(gl,w){
     w.sceneData();
     const mountains=w.ridgeCount();
     const focal=Math.max(width*.724,height*.99);
+    const rows=w.bendCount();
+    if(rows){
+      texture(9,target,bends);
+      gl.texSubImage2D(target,0,0,0,34,rows,gl.RGBA,gl.FLOAT,floats(w.bendData(),rows*34*4));
+    }
     view.set(scene,2*focal/width,2*focal/height);
     let active=0,drift=0;
     for(let i=16;i<52;i+=3){
@@ -210,6 +224,11 @@ export function createRenderer(gl,w){
       gl.bindVertexArray(mesh.vao);
       surface.send('uniform1i','material',2);
       gl.drawArrays(gl.TRIANGLES,mountains,n-mountains);
+      if(pass===2 || view.visible(-42,-1,4,36,13)){
+        gl.bindVertexArray(garden.vao);
+        surface.send('uniform1i','material',4);
+        gl.drawArrays(gl.TRIANGLES,0,gardenSize);
+      }
       if(pass!==2){
         gl.bindVertexArray(shore.vao);
         surface.send('uniform1i','material',3);

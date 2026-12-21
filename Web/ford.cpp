@@ -5,14 +5,15 @@ static trail::Map paths;
 static trail::Search planner;
 static trail::Companion partner;
 #include "Weather.h"
+#include "Gait.h"
 #include "Actors.h"
 
 static rame::Ford world;
 #define API(name) extern "C" __attribute__((export_name(#name)))
 
-API(reset) void reset() { world = rame::Ford{}; partner={}; valley::sky={}; }
-API(height) double height(double x, double y) { return rame::terrain({x,y}); }
-API(bank) double bank(double x, double y) { return rame::bank({x,y}); }
+API(reset) void reset() { world = rame::Ford{}; world.floorAt=garden::walk; partner={}; valley::sky={}; valley::contact::clear(); }
+API(height) double height(double x, double y) { return garden::bed({x,y}); }
+API(bank) double bank(double x, double y) { return garden::bank({x,y}); }
 API(river) double river(double x) { return rame::river(x); }
 API(setHour) void setHour(double h) { world.hour = std::clamp(h,0.,23.999); }
 API(house) double house(int id,int axis)
@@ -24,6 +25,8 @@ API(house) double house(int id,int axis)
 // Navigation is built from the same trees and cottages as both renderers.
 static void buildPaths(){
     paths.init();
+    for(int s:{-1,1}) paths.add({{garden::X+s*garden::HalfWidth,garden::Y},.37,garden::Span});
+    paths.add({{garden::ShrineX,garden::ShrineY},3.9,3.2});
     memset(valley::lee,0,sizeof(valley::lee));
     for(int i=0;i<valley::trees;i++){
         const auto& tree=valley::wood[i];
@@ -45,13 +48,20 @@ API(step) void step(double x, double y, int flags, double dt, double factor)
     world.advanceWith(input,dt,factor,[&](double delta){
         if(first){partner.command(world,paths,flags);first=false;}
         valley::sky.advance(delta);
+        valley::contact::Pose before[]={valley::contact::pose(world,0),valley::contact::pose(world,1)};
         partner.update(world,paths,planner,input,delta);
+        valley::advancePose(world,delta);
+        valley::contact::advance(before,world,delta);
     });
 }
 API(weather) void weather(int mode){valley::sky.weather=std::clamp(mode,0,3);}
 API(breeze) void breeze(int mode){valley::sky.direction=std::clamp(mode,0,2);}
 API(currentAt) float currentAt(float x,float y){return valley::gust(x,y);}
 API(shelter) uint8_t* shelter(){return &valley::lee[0][0][0];}
+API(silhouettes) void silhouettes(){valley::contact::silhouettes();}
+API(plantInfo) valley::contact::Info* plantInfo(){return valley::contact::info;}
+API(bendData) valley::contact::Bend* bendData(){return valley::contact::bends[0];}
+API(bendCount) int bendCount(){return valley::contact::count;}
 API(readState) double readState(int key)
 {
     switch(key){
@@ -74,6 +84,10 @@ API(readState) double readState(int key)
         case 68:return valley::sky.travel;
         case 69:return valley::sky.weather;
         case 70:return valley::sky.direction;
+        case 71:case 72:return valley::contact::rustle[key-71];
+        case 73:case 74:return valley::contact::hits[key-73];
+        case 75:case 76:return partner.run[key-75];
+        case 77:return partner.trot;
     }
     if (key == 0) return world.seconds;
     if (key == 1) return world.hour;
