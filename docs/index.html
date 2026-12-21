@@ -69,7 +69,14 @@
     <h2 id="heading">Pausa</h2>
     <div id="instructions">
       <p class="lead">Lascia esplorare il San Bernardo, richiamalo con il fischio e accarezzalo quando è vicino sulla terraferma.</p>
+      <div class="engine"><span id="renderer"></span><span id="performance"></span></div>
+      <p id="device"></p>
       <div id="viste" role="group" aria-label="Riparti da una veduta"></div>
+      <div class="clima">
+        <button id="weather"><span>Meteo <kbd>N</kbd></span><strong>Variabile</strong></button>
+        <button id="wind"><span>Vento <kbd>L</kbd></span><strong>Di valle</strong></button>
+        <button id="view"><span>Visuale <kbd>V</kbd></span><strong>Panorama</strong></button>
+      </div>
       <dl>
         <dt>Cammina e corri</dt><dd>WASD · Maiusc</dd>
         <dt>Guarda intorno</dt><dd>Trascina · Frecce</dd>
@@ -79,10 +86,9 @@
         <dt>Esplorazione libera · Carezza</dt><dd>G · P</dd>
         <dt>Ora del giorno · Accelera</dt><dd>H · T premuto</dd>
         <dt>Mappa · Audio</dt><dd>M · B</dd>
-        <dt>Schermo intero · Pausa</dt><dd>F · Esc</dd>
+        <dt>Schermo intero · Nascondi comandi</dt><dd>F · I</dd>
       </dl>
       <p class="touchGuide">Muovi la leva a sinistra per camminare o correre. Trascina il paesaggio per guardarti intorno. Tocca la zampa per cambiare personaggio e il fischietto per richiamare il compagno. Tocca Esplora per lasciarlo libero.</p>
-      <div class="engine"><span id="renderer"></span><span id="performance"></span></div>
       <div class="opts"><button id="wait">Fai aspettare il compagno</button><button id="reset">Torna al guado</button></div>
     </div>
     <div id="atlas" hidden>

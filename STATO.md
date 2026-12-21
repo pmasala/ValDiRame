@@ -1,4 +1,41 @@
-# Val di Rame · versione web 0.3
+# Val di Rame · versione web 0.4
+
+## Acquerello e meteo · 21 dicembre 2026
+
+La visuale iniziale si apre sulla valle con il viandante e il San Bernardo appena a destra del riflesso. La luce sul fiume è più stretta e le chiome scure incorniciano la gola. La versione web genera superfici, pennellate e suoni localmente. Il dipinto di riferimento resta privato. Il progetto Unreal non è stato modificato né avviato in questa iterazione.
+
+| Prova | Evidenza della 0.4 | Controllo aperto |
+| --- | --- | --- |
+| 01 · Riva | Confrontati tramonto precedente e attuale, miniatura e scala di grigi. Ispezionati anche vista opposta, alba, notte, pioggia e passaggio alla camera vicina | Affinare i profili dei monti e verificare la stabilità delle pennellate in movimento su GPU fisica |
+| 02 · Raffica | Inversione dell'ordine fra le due rive e riparo di una casa verificati. Il vento interessa vegetazione, tessuto, acqua e suono. In calma rimangono le onde dei passi | Controllare le transizioni al margine dei boschi e il riparo delle rocce. Il modello attuale considera case e tronchi |
+| 03 · Guado | Test di andata e ritorno, nuoto e scrollata superati. Filmato di attraversamento sotto la pioggia | Migliorare il contatto fra piedi, zampe e pendio |
+| 04 · Compagno | 240 richiami riusciti, 54 con deviazione, in 128.858 passi di verifica. Rientro più lungo in 357 passi a 60 Hz | Controllare gli ostacoli visivi fra le chiome. La passerella manca ancora |
+| 05 · Fauna | Con pioggia intensa si diradano i richiami degli uccelli. Pesci, cervi e uccelli rimangono nella scena | Completare la risposta degli animali al maltempo e ai movimenti dei protagonisti |
+| 06 · Notte e ascolto | Audio stereo con pioggia, fruscio e campane. Verificati cambio di ora e presenza dei due canali | Verificare in cuffia le distanze e la transizione fra bosco e spazio aperto |
+| 07 · Mappa | Quattro partenze ripetibili nell'area di 250 × 250 m | Le cime rimangono di sfondo. Mancano ancora i percorsi ad anello |
+| 08 · Prestazioni | Confronto CPU a due risoluzioni e indicazione del renderer nel menu di pausa | Prova a 1080p su hardware identificato e verifica fisica sul telefono |
+
+### Risultati
+
+- Ricompilato il modulo con Zig 0.13.0. Superati i controlli sintattici JavaScript, le 12 prove della simulazione e le 7 di navigazione di `bash Tests/check.sh`, oltre alla verifica di 176.982 triangoli e 200 aggiornamenti. `node Web/check.mjs` ha registrato un massimo di 58.029 vertici dinamici su 65.536.
+- Il test meteo a 30 e 120 Hz conferma che la copertura precede le gocce e il terreno rimane umido dopo la schiarita. A 60 Hz, con campioni a 12 m di distanza sulle due sponde, il verso di propagazione si inverte. Il rapporto fra velocità media assoluta sottovento e sopravento alla prima casa è 0,136 in un verso e 0,236 nell'altro.
+- Il browser remoto non ha fornito un contesto WebGL 2. In modalità software sono stati verificati i pulsanti di pausa, il cambio di visuale, la pioggia, l'inversione del vento, la tastiera, l'attivazione audio, l'interfaccia nascosta e il ripristino. Letture puntuali fra 2 e 19 fps con risoluzione adattiva. Il test iniziale ha rilevato che i pulsanti di pausa chiudevano il menu senza cambiare le impostazioni. Corretto il problema e verificati di nuovo tutti e tre i pulsanti.
+- Il codice grafico della build e gli shader sono stati eseguiti tramite un adattatore OpenGL ES 3 su Mesa llvmpipe, con la simulazione WebAssembly. Le catture a 1440 × 810 mostrano la stessa riva. Il filmato di 20 secondi usa 480 fotogrammi a passo fisso, audio del gioco in Web Audio offline a 48 kHz, guadagno di esportazione di 9 dB e dissolvenza finale. La sua cadenza non misura le prestazioni di gioco.
+
+### Confronto software
+
+Linux, Intel Xeon Platinum 8573C, Node 24.24, memoria WASM della 0.4 pari a 50.135.040 byte. Un percorso di 240 passi a 30 Hz per risoluzione, con le build alternate a ogni passo sullo stesso host condiviso. Partenza dalla veduta 1, corsa in direzione (0,8, −0,6), camera mantenuta a 8,5 m con angoli −0,15 e −0,126 radianti per entrambe le versioni. Tempi di `step` e `frame` con texture pronte, senza audio e presentazione nel browser.
+
+| Risoluzione | Mediana 0.3 | Mediana 0.4 | p95 0.3 | p95 0.4 |
+| --- | --- | --- | --- | --- |
+| 960 × 540 | 50,2 ms | 44,6 ms | 81,1 ms | 67,0 ms |
+| 1280 × 720 | 86,5 ms | 74,5 ms | 144,7 ms | 116,5 ms |
+
+Il tratto centrale della 0.4, fra i passi 81 e 160, raggiunge 121,5 ms al p95 a 720p. I tempi dipendono dal carico dell'host e non sono confrontabili direttamente con quelli del server precedente. La CPU disegna prima il primo piano per evitare di colorare il cielo nascosto. Il renderer WebGL limita i ciuffi inviati alla GPU alla zona intorno alla camera.
+
+Il prossimo controllo è ripetere la traversata con WebGL 2 su una GPU fisica e misurare il tratto centrale. Usare **Esc** per annotare renderer, risoluzione e fps. Controllare in particolare i bordi delle chiome, le rocce nel riflesso e i passaggi in cui un tronco nasconde il compagno.
+
+## Storico della versione web 0.3
 
 ## Il San Bernardo · 21 dicembre 2026
 

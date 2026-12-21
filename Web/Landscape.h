@@ -62,9 +62,27 @@ void prepare(){
             }
             if(layer==2)h+=r*.145f*spire(.38f,.25f);
             if(layer==3)h*=.48f;
+            // Each massif has an independent silhouette. Leave one thin
+            // cleft open to the light, with warmer foothills receding into it.
+            if(abs(theta+.063f)<.72f){
+                float a0=theta+.063f;
+                float high=0.f;
+                if(layer==0)high=.24f*spire(.058f,.18f)+.46f*spire(-.156f,.138f)+.26f*spire(.29f,.19f);
+                if(layer==1)high=.45f*spire(-.246f,.232f)+.14f*spire(-.35f,.078f)+.56f*spire(.09f,.116f)+.27f*spire(.263f,.16f);
+                if(layer==2)high=.18f*spire(-.34f,.23f)+.37f*spire(.25f,.31f)+.21f*spire(.009f,.041f);
+                if(layer==3)high=.15f*spire(-.41f,.34f)+.26f*spire(.35f,.29f);
+                float notch=smooth((abs(a0)-.014f)/(.059f+.015f*layer));
+                if(layer==0)notch=.061f+.939f*smooth((abs(a0)-.026f)/.081f);
+                if(layer==2)high+=.315f*spire(.038f,.032f);
+                if(layer==1)notch=smooth((abs(a0)-.001f)/.039f);
+                float shoulder=(.031f+.032f*noise(i,layer)+high)*notch;
+                h=lerp1(r*(.014f+shoulder),h,smooth((abs(a0)-.48f)/.24f));
+            }
             for(int j=0;j<4;++j){
                 float radius=r-(3-j)*(r*.073f)*(1.12f+.21f*rnd());
                 float k=a+.012f*rnd()+.026f*(j-2)*sinf(a*6);
+                if(abs(theta+.063f)<.53f)
+                    k=a+.004f*rnd()+(j-2)*.012f*sinf(a*13+layer)+.018f*layer*smooth((theta+.04f)*12);
                 ridge[layer][i][j]={radius*cosf(k),radius*sinf(k),j? h*(j-.2f*rnd())/3:-8};
             }
         }
@@ -93,6 +111,12 @@ void prepare(){
     trunk(18,13.7f,9,2,1);
     trunk(25,-12,11,0,1.05f);
     trunk(6,17,14.5f,0,.8f);
+    for(int i=0;i<trees;++i){
+        auto& b=wood[i];
+        if(b.p.x==-8&&b.p.y>14){b.w=.55f;b.h*=1.48f;}
+        if(b.p.x==-6&&b.p.y>16){b.w=.71f;b.h*=1.39f;}
+        if(b.p.x==-8&&b.p.y<0){b.w=.70f;b.h*=1.19f;}
+    }
     for(int i=0;i<8000&&tufts<5300;i++){
         float x=rnd()*244-122,y=rnd()*244-122;
         if(i<1950){x=rnd()*46-24;y=rnd()*40-16;}
@@ -100,7 +124,9 @@ void prepare(){
         if(d<.38f || (x>4 && abs(y-22-2*sinf(x*.16f))<1.28f))continue;
         bool bush=rnd()<.16f && d>2 && (x<-16||x>7||abs(y)>13);
         float h=bush ?.63f+rnd()*1.32f:.16f+rnd()*.36f;
-        patch[tufts++]={at(x,y),h,bush?1.77f:2.9f,.8f+.38f*rnd(),bush?4+int(rnd()*2):6+int(rnd()*4)};
+        float size=bush?(.76f+.22f*valueNoise(x*.34f,y*.37f)):(.69f+.45f*valueNoise(x*.58f,y*.57f));
+        if(bush&&x<-15&&y>2&&y<14)size*=.61f;
+        patch[tufts++]={at(x,y),h*size,bush?2.08f:2.9f,.74f+.43f*rnd(),bush?4+int(rnd()*2):6+int(rnd()*4)};
     }
     // Smaller wild grass at the edge of the wood, shared by both renderers.
     for(int i=0;i<3200&&tufts<7900;i++){
@@ -115,15 +141,23 @@ void atmosphere(){
     day=smooth((elevation+.24f)/.36f);
     gold=day*(1-smooth((elevation-.14f)/.54f));
     tint=mix({.28f,.37f,.59f},{1.07f,1.04f,1.01f},day)+Color(.15f,.01f,-.09f)*gold;
-    Color horizon=mix(0x525678,0xffddb4,day);
-    horizon=mix(horizon,0xffb375,gold);
+    float over=smooth((sky.cover-.14f)/.86f);
+    gold*=1-.88f*over;
+    tint=mix(tint,mix({.28f,.36f,.56f},{.76f,.86f,.91f},day),over);
     haze=mix(0x363a5c,0xadc2c7,day);
     haze=mix(haze,0xe29d78,gold*.82f);
-    Color zenith=mix(0x0c142e,0x649fc4,day);
-    zenith=mix(zenith,0x696b92,gold);
+    haze=mix(haze,mix(0x35384c,0x9ca7ab,day),over);
     sun={-cosf(phase)*.997f,cosf(phase)*.105f,abs(elevation)*.68f};
     disc=cam.project(cam.pos+sun*100);
-    if(gpu)return;
+}
+void paintSky(){
+    float over=smooth((sky.cover-.14f)/.86f);
+    Color horizon=mix(mix(0x525678,0xffddb4,day),0xffb375,gold);
+    Color zenith=mix(mix(0x0c142e,0x649fc4,day),0x696b92,gold);
+    horizon=mix(horizon,mix(0x3c4363,0xaab3b4,day),over);
+    zenith=mix(zenith,mix(0x101934,0x4d6378,day),over);
+    horizon=mix(horizon,0xff913c,gold*.86f);
+    zenith=mix(zenith,0xac7776,gold*.74f);
     float angular=atan2f(cam.forward.y,cam.forward.x);
     for(int y=0;y<height;y++){
         float u=(cam.horizon-y)/cam.focal;
@@ -131,20 +165,22 @@ void atmosphere(){
         Color base=mix(horizon,zenith,smooth(v)*.77f+v*.23f);
         float py=(y-disc.y)/cam.focal;
         if(u<=0){
-            fill_n(pixels+y*width,width,horizon.pack());
+            const Pixel color=horizon.pack();
+            for(int i=y*width;i<(y+1)*width;i++)if(!depth[i])pixels[i]=color;
             continue;
         }
         const int cy=int(360-u*423)&255;
         const float envelope=smooth(min(cy,255-cy)/32.f);
-        float xShift=angular*233+t*.66f;
+        float xShift=angular*233-sky.travel*.34f+y*.27f;
         for(int x=0;x<width;x++){
+            if(depth[y*width+x])continue;
             float dx=(x-disc.x)/cam.focal,dist=dx*dx+py*py;
-            float halo=disc.q>0 ? 1.f/(1+dist*24) : 0;
+            float halo=disc.q>0 ? (1-over)/(1+dist*24) : 0;
             int cx=int(xShift+(x-width*.5f)*(240/cam.focal))&511;
-            float cloud=clouds[cy][cx]*(1/255.f)*envelope*sat(min(cx,511-cx)/32.f);
-            Color c=mix(base,mix(0x303454,0xffdfae,day),smooth((cloud-.46f)*4.8f)*(.18f+.53f*v));
-            c=c+Color(56,45,19)*(halo*day)+Color(24,16,11)*(halo*halo);
-            if(disc.q>0 && dist<.00049f)c=mix(0xe4eff7,0xfff6cf,day);
+            float cloud=clouds[(cy+int(.052f*cx))&255][cx]*(1/255.f)*envelope*sat(min(cx,511-cx)/32.f);
+            Color c=mix(base,mix(0x303454,0xffdfae,day),smooth((cloud-.46f+over*.21f)*4.8f)*(.18f+.53f*v)*(1-.68f*over));
+            c=c+Color(43,26,6)*(halo*day)+Color(24,16,11)*(halo*halo);
+            if(disc.q>0 && dist<.00049f&&gold<.7f&&over<.45f)c=mix(0xe4eff7,0xfff6cf,day);
             if(day<.72f && noise(x+int(angular*cam.focal),y-int(cam.horizon))>.99952f)
                 c=mix(c,0xfff2d5,(1-day)*(.75f+.23f*sinf(x+t)));
             pixels[y*width+x]=c.pack();
@@ -152,24 +188,27 @@ void atmosphere(){
     }
 }
 void mountains(){
-    for(int layer=0;layer<4;++layer){
+    rocks=!gpu;
+    for(int layer=3;layer>=0;--layer){
         for(int i=0;i<Segments;++i){
             auto& a=ridge[layer][i];
             auto& b=ridge[layer][(i+1)%Segments];
             if(dot(a[0]-cam.pos,cam.forward)<-10)continue;
             float sunlit=sat(.55f+4.0f*(a[3].z-b[3].z)/(a[3].z+4));
             for(int j=0;j<3;j++){
-                float amount=.1f+.12f*j;
-                Color shadow=mix(0x49405b,0x3c5455,layer*.27f);
-                Color light=mix(0xb7af98,0xe49663,gold);
-                Color c=mix(shadow,light,sunlit*amount*1.85f);
-                float mist=clamp(.65f-.158f*layer+.13f*(2-j),.1f,.88f);
-                Color paint=mix(c*tint,haze,mist);
+                float broken=valueNoise(i*.088f+j*.52f,layer+6.6f);
+                float light=smooth((broken+.22f*sunlit-.45f)*2.8f);
+                Color shadow=mix(0x554966,0x395359,layer*.255f);
+                Color face=mix(shadow,mix(0xbbafa0,0xec985f,gold),light*(.34f+.12f*j));
+                Color veil=mix(haze,0xffaf7b,gold*(.42f-.20f*j));
+                float mist=clamp(.58f-.157f*layer+.119f*(2-j)+sky.rain*.31f,.10f,.94f);
+                Color paint=mix(face*tint,veil,mist);
                 tri(a[j],b[j],a[j+1],paint);
-                tri(b[j],b[j+1],a[j+1],paint*(.88f+.18f*noise(i,j+layer)));
+                tri(b[j],b[j+1],a[j+1],paint*(.978f+.045f*noise(i,j+layer)));
             }
         }
     }
+    rocks=false;
 }
 // Shade nearby slopes at their vertices, with irregular strokes between samples.
 void paintGround(S a,S b,S c,Color ca,Color cb,Color cc){
@@ -244,24 +283,33 @@ void terrain(){
     }
 }
 void forest(const rame::Ford& world){
-    for(int i=0;i<trees;++i){
+    // Front-to-back coarse buckets keep hidden foliage out of the hot loop.
+    int first[32],link[860];
+    fill_n(first,32,-1);
+    for(int i=0;i<trees;i++){
+        auto& b=wood[i];float d=dot(b.p-cam.pos,cam.forward);
+        if(d<1.7f||abs(dot(b.p-cam.pos,cam.right))>d*.90f+b.h)continue;
+        int cell=min(31,int(d*.25f));link[i]=first[cell];first[cell]=i;
+    }
+    for(int top:first)for(int i=top;i>=0;i=link[i]){
         auto& p=wood[i];float d=dot(p.p-cam.pos,cam.forward);
         if(d<1.7f)continue;
-        if(d<10 && abs(dot(p.p-cam.pos,cam.right))<p.h*.15f)continue;
-        foliage(p.p+V{0,0,-.17f},p.h,p.w,p.kind,p.g,sinf(wind+p.p.y*.6f)*cam.focal*.096f/d,i&1);
+        if(d<max(10.f,camDistance)&&abs(dot(p.p-cam.pos,cam.right))<p.h*(d<9?.62f:.16f))continue;
+        foliage(p.p+V{0,0,-.17f},p.h,p.w,p.kind,p.g,gust(p.p.x,p.p.y,1.77f)*cam.focal*.015f*p.h/d,i&1);
     }
     for(int i=0;i<tufts;i++){
         auto& b=patch[i];
         float d=dot(b.p-cam.pos,cam.forward);
         if(d<1.25f||d>(b.kind<6?80:34))continue;
+        if(abs(dot(b.p-cam.pos,cam.right))>d*.85f+b.h*2)continue;
         float h=b.h,shift=0;
         for(auto& body:world.bodies){
             float dx=b.p.x-body.xy.x,dy=b.p.y-body.xy.y;
             float push=sat(1-dx*dx-dy*dy);
             h*=1-.56f*push;shift+=.24f*push*(dy>0?1:-1);
         }
-        float wave=sinf(wind-.53f*b.p.y+.19f*b.p.x);
-        foliage(b.p+V{0,0,-.045f},h,b.w,b.kind,b.g,cam.focal/d*(shift+wave*h*.106f),i&1);
+        float wave=gust(b.p.x,b.p.y)*(.96f+.38f*sinf(wind-.53f*b.p.y+.19f*b.p.x))*(.96f*cam.right.y+.28f*cam.right.x);
+        foliage(b.p+V{0,0,-.045f},h,b.w,b.kind,b.g,cam.focal/d*(shift+wave*h*.39f),i&1);
     }
 }
 }

@@ -19,6 +19,21 @@ Apri la pausa o usa i tasti numerici della fila superiore. La destinazione riavv
 
 Il parametro `?vista=3` apre direttamente il guado. Per confrontare il percorso software usa `?vista=3&renderer=cpu`. In pausa leggi la modalità, la risoluzione interna e gli fps stimati dopo il primo intervallo di misura. La risoluzione varia in funzione dei tempi dei fotogrammi. La velocità di rendering non modifica il periodo nominale del giorno, pari a un'ora reale.
 
+## Luce, vento e pioggia
+
+La vista **1** inizia in panoramica. Al primo movimento o alla prima carezza lo zoom si avvicina al personaggio. **V** alterna tre distanze. **I** nasconde o mostra i comandi e **Esc** li ripristina. Su uno schermo tattile si possono cambiare visuale e condizioni atmosferiche dal menu di pausa.
+
+- **N** alterna meteo variabile, pioggia, nuvoloso e sereno. La modalità variabile percorre un ciclo di 300 secondi di simulazione. La copertura cresce prima della pioggia, le superfici si asciugano più lentamente. **T** accelera le ore del giorno. Il vento e la precipitazione seguono invece il tempo del movimento.
+- **L** alterna vento di valle, inverso e calma. Per una prova sulla riva usa **1**, attiva l'audio con **B** e inverti il vento. Dopo un secondo passaggio di **L** lascia smorzare la raffica e cammina nell'acqua per osservare le onde dei passi.
+- [Weather.h](Weather.h) aggiorna il fronte di vento e prepara due mappe di attenuazione per case e alberi. Il modulo esporta le funzioni `weather`, `breeze`, `currentAt` e `shelter`. Gli indici 64–70 di `readState` corrispondono a copertura, intensità di pioggia, umidità residua, direzione e intensità del flusso di base, distanza percorsa dal fronte, modalità meteo e modalità del vento.
+- [pigmento.js](../docs/pigmento.js) genera una trama ripetibile di pennellate, velature, grana e fibre. Gli shader la orientano secondo roccia, terreno, chioma o acqua. Le gocce WebGL usano la profondità della scena e le increspature sull'acqua dipendono dalla pioggia. Il percorso CPU semplifica la pittura delle superfici, le gocce e i riflessi.
+
+## Come controllare la GPU
+
+Il gioco chiede un contesto WebGL 2 con preferenza per le prestazioni, poi riprova con la scelta standard se il browser non lo concede. La scelta effettiva del dispositivo spetta al browser. Nel menu **Esc**, accanto a modalità grafica e fotogrammi al secondo, compare il nome del renderer quando il browser lo espone. Il dato resta nella pagina. Alcuni driver software, come SwiftShader e llvmpipe, sono riconosciuti per nome. La sola dicitura WebGL 2 non garantisce l'uso di una GPU fisica.
+
+Se leggi **CPU · WebAssembly**, controlla il motivo indicato nel menu. Per testare il percorso principale riapri la pagina senza `?renderer=cpu` in un browser con accelerazione grafica attiva. In caso di perdita del contesto, ricaricare riavvia l'intera partita.
+
 ## Il San Bernardo
 
 Con **G** o **Esplora** il cane sceglie punti asciutti ai lati del sentiero e si ferma ad annusare. Se ti allontani, recupera terreno. Premi di nuovo **G** per tenerlo al fianco. **E** interrompe sia l'esplorazione sia l'attesa e richiama il compagno. **Q** alterna attesa e seguito. **C** scambia i ruoli lasciando entrambi sul posto.
@@ -50,6 +65,8 @@ bash Tests/check.sh
 Per indicare un'altra posizione dell'eseguibile usa `ZIG=/percorso/zig bash Web/build.sh`. Il primo comando rigenera `docs/ford.wasm` per wasm32-wasi in modalità reactor, con zero importazioni esterne. Includi il modulo aggiornato insieme alle modifiche C++. Con Node 24, il test verifica simulazione, fotogrammi, dimensioni, dati delle istanze e ripetibilità dei triangoli dopo un cambio di ruolo. Non compila gli shader. Per validare WebGL 2 su un PC, controlla il nome del renderer in pausa, percorri le quattro viste, ripeti il guado con C e verifica le transizioni fra le ore con H. Ripeti con `?renderer=cpu`. La prova in browser serve anche per texture, comandi, controlli touch e audio.
 
 [TrailTests.cpp](../Tests/TrailTests.cpp) verifica il contatto con pareti e tronchi, lo scorrimento, le deviazioni, una zona chiusa, la scelta del guado e i passi bloccati. [companion.mjs](companion.mjs) viene eseguito da `node Web/check.mjs` sul modulo distribuito. Prova anche 240 richiami in tre zone con entrambi i ruoli, controllando a 60 Hz gli spostamenti, le distanze e la posizione rispetto agli ostacoli. Per ripetere a mano una prova, premi **4**, lascia il compagno in attesa con **Q**, gira intorno a una casa, fermati e richiamalo con **E**. Ripeti dopo **C**.
+
+[weather.mjs](weather.mjs), eseguito da `node Web/check.mjs`, verifica le transizioni a 30 e 120 Hz, il ciclo automatico, il ripristino, il ritardo fra rive nei due versi, il riparo della prima casa e le onde prodotte camminando in aria calma.
 
 ## Distribuzione
 

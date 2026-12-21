@@ -2,7 +2,9 @@
 
 Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. Puoi attraversare il guado, seguire il corso d'acqua verso il lago o esplorare il borgo. La prima area misura 250 × 250 metri.
 
-## Gioca nel browser · versione 0.3
+## Gioca nel browser · versione 0.4
+
+La veduta di partenza abbraccia le due rive. Con **I** nascondi i comandi e con **F** passi allo schermo intero. Al primo passo la camera si avvicina. Premi **V** per riprendere la visuale panoramica. Con **N** fai arrivare la pioggia e con **L** inverti il vento. Le transizioni richiedono qualche secondo.
 
 Per conoscere il San Bernardo, parti dalla riva con **1**. Attiva l'audio con **B** e premi **G**. Il cane si allontana di qualche metro e si ferma ad annusare. Fischia con **E** e, quando ti ha raggiunto, premi **P** per accarezzarlo. Poi attraversa il guado e fermati sull'altra riva per vederlo scrollarsi l'acqua di dosso.
 
@@ -25,11 +27,14 @@ Apri [Val di Rame in locale](http://127.0.0.1:8080/). Sul computer usa **WASD** 
 | G | Lascia esplorare il cane o fallo tornare al tuo fianco |
 | P | Accarezza il cane quando sei vicino a lui sulla terraferma |
 | H / T premuto | Cambia ora / Accelera il tempo |
-| V / Rotellina | Cambia distanza della visuale |
+| V / Rotellina | Alterna visuale vicina, ampia e panoramica / Regola la distanza |
+| N | Meteo variabile, pioggia, nuvoloso, sereno |
+| L | Vento di valle, inverso, calma |
+| I | Nascondi o mostra i comandi |
 | M / B / F | Mappa / Audio / Schermo intero |
 | Esc / R | Pausa e guida / Riparti dal guado |
 
-La simulazione in C++ è condivisa con il progetto Unreal. Il browser sceglie WebGL 2 per ombre, riflessi e luce nella foschia. Se manca il supporto grafico, il gioco continua con il renderer software in WebAssembly. In pausa puoi controllare la modalità attiva e ripartire da una delle quattro vedute. Ogni veduta ripristina anche il compagno e l'orario. Consulta le [istruzioni di compilazione e distribuzione](Web/README.md) e lo [stato delle verifiche](STATO.md).
+La simulazione in C++ è condivisa con il progetto Unreal. Il browser sceglie WebGL 2 per ombre, riflessi e luce nella foschia. Se manca il supporto grafico, il gioco continua con il renderer software in WebAssembly. Premi **Esc** per controllare il renderer, il dispositivo segnalato dal browser o il motivo del passaggio alla CPU. In pausa puoi anche cambiare il meteo, il vento e la visuale, oppure ripartire da una delle quattro vedute. Ogni veduta ripristina anche il compagno e l'orario. Consulta le [istruzioni di compilazione e distribuzione](Web/README.md) e lo [stato delle verifiche](STATO.md).
 
 ## Progetto Unreal Engine 5.5
 

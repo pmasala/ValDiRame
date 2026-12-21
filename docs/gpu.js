@@ -1,3 +1,4 @@
+import {pigment} from './pigmento.js';
 import * as shader from './luce.js';
 
 // The WASM scene is authoritative for terrain, clock, poses and collisions.
@@ -25,7 +26,7 @@ export function createRenderer(gl,w){
       if(!slots.has(name))slots.set(name,gl.getUniformLocation(id,name));
       return slots.get(name);
     };
-    ['shadowTex','botany','mirrorTex','canvasTex','depthTex','bankTex'].forEach((name,unit)=>{
+    ['shadowTex','botany','mirrorTex','canvasTex','depthTex','bankTex','windTex','paperTex'].forEach((name,unit)=>{
       if(loc(name)!==null)gl.uniform1i(loc(name),unit);
     });
     const send=(type,name,...args)=>{
@@ -37,6 +38,7 @@ export function createRenderer(gl,w){
   const plants=program(shader.plantVertex,shader.plantFragment);
   const sky=program(shader.screenVertex,shader.skyFragment);
   const water=program(shader.waterVertex,shader.waterFragment);
+  const drizzle=program(shader.rainVertex,shader.rainFragment);
   const wash=program(shader.screenVertex,shader.washFragment);
   function geometry(bytes,stride,instances=false){
     const vao=gl.createVertexArray(),buffer=gl.createBuffer();
@@ -87,6 +89,23 @@ export function createRenderer(gl,w){
   const groves=groups.map((list,i)=>({
     ...geometry(new Float32Array(list),28,true),count:list.length/7,sides:[54,12,6][i]
   }));
+  // Compact the close meadow only when the camera enters the next 8 m cell.
+  // The fragment of the world selected here contains the full 39 m fade range.
+  const grass=groves[2],blades=new Float32Array(groups[2]),visible=new Float32Array(blades.length);
+  let tileX,tileY;
+  function meadow(x,y){
+    x=8*Math.round(x/8);y=8*Math.round(y/8);
+    if(tileX===x&&tileY===y)return;
+    tileX=x;tileY=y;
+    let n=0;
+    for(let i=0;i<blades.length;i+=7){
+      if((blades[i]-x)**2+(blades[i+1]-y)**2>46*46)continue;
+      for(let j=0;j<7;j++)visible[n++]=blades[i+j];
+    }
+    grass.count=n/7;
+    gl.bindBuffer(gl.ARRAY_BUFFER,grass.buffer);
+    if(n)gl.bufferSubData(gl.ARRAY_BUFFER,0,visible.subarray(0,n));
+  }
   const homes=new Float32Array(24);
   for(let i=0;i<8;i++){
     const x=w.house(i,0),y=w.house(i,1);
@@ -104,12 +123,23 @@ export function createRenderer(gl,w){
   gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  texture(6,target,gl.createTexture());
+  gl.texImage2D(target,0,gl.RG8,251,251,0,gl.RG,gl.UNSIGNED_BYTE,new Uint8Array(mem,w.shelter(),251*251*2));
+  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  texture(7,target,gl.createTexture());
+  gl.texImage2D(target,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,pigment());
+  gl.generateMipmap(target);
+  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
   function framebuffer(width,height){
     const fbo=gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
     function make(depth){
       const t=gl.createTexture(),filter=depth?gl.NEAREST:gl.LINEAR;
-      texture(6,target,t);
+      texture(8,target,t);
       gl.texImage2D(target,0,depth?gl.DEPTH_COMPONENT24:gl.RGBA8,width,height,0,
         depth?gl.DEPTH_COMPONENT:gl.RGBA,depth?gl.UNSIGNED_INT:gl.UNSIGNED_BYTE,null);
       gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,filter);
@@ -121,7 +151,7 @@ export function createRenderer(gl,w){
     }
     const color=make(false),depth=make(true);
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer incompleto');
-    texture(6,target,null);
+    texture(8,target,null);
     return {fbo,color,depth,width,height,dispose(){
       gl.deleteTexture(color);gl.deleteTexture(depth);gl.deleteFramebuffer(fbo);
     }};
@@ -140,6 +170,7 @@ export function createRenderer(gl,w){
       check=true;
     }
     const scene=floats(w.sceneData(),24),mountains=w.ridgeCount();
+    meadow(scene[0],scene[1]);
     const focal=Math.max(width*.724,height*.99);
     for(let i=0;i<36;i++)rings[i]=read(16+i);
     people.set([read(4),read(5),read(10),read(11)]);
@@ -147,9 +178,12 @@ export function createRenderer(gl,w){
     centre.set([read(who),read(who+1),read(who+2)+1]);
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER,0,floats(w.triangles(),n*6));
+    const cover=read(64),rain=read(65),wet=read(66),flow=read(67),travel=read(68);
     function use({id,send},pass){
       gl.useProgram(id);
       send('uniform1i','pass',pass);
+      send('uniform4f','climate',cover,rain,wet,flow);
+      send('uniform1f','travel',travel);
       send('uniform2f','scale',2*focal/width,2*focal/height);
       names.forEach((name,i)=>send('uniform3fv',name,scene.subarray(3*i,3*i+3)));
       send('uniform3fv','centre',centre);send('uniform4fv','people',people);
@@ -159,10 +193,6 @@ export function createRenderer(gl,w){
       gl.bindFramebuffer(gl.FRAMEBUFFER,out.fbo);
       gl.viewport(0,0,out.width,out.height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      if(pass!==2){
-        gl.disable(gl.DEPTH_TEST);
-        use(sky,pass);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
-      }
       gl.enable(gl.DEPTH_TEST);
       use(surfaces,pass);
       if(pass!==2){
@@ -182,6 +212,10 @@ export function createRenderer(gl,w){
         gl.bindVertexArray(group.vao);
         gl.drawArraysInstanced(gl.TRIANGLES,0,group.sides,group.count);
       }
+      // Fill the far plane last so opaque silhouettes reject hidden sky fragments.
+      if(pass!==2){
+        use(sky,pass);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
+      }
     }
     for(const unit of [2,3,4])texture(unit,target,null);
     // Keep an unrelated, complete sampler bound while drawing the depth map.
@@ -193,7 +227,13 @@ export function createRenderer(gl,w){
     water.send('uniform2f','size',width,height);
     water.send('uniform3fv','rings[0]',rings);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-    gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES,0,6);
+    if(rain>.01){
+      use(drizzle,0);gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLES,0,6*Math.floor(3600*rain));
+      gl.depthMask(true);
+    }
+    gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     texture(3,target,canvas.color);texture(4,target,canvas.depth);
     use(wash,0);gl.drawArrays(gl.TRIANGLES,0,3);

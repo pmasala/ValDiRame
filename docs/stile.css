@@ -90,3 +90,14 @@ dd{text-align:right;margin:0;color:var(--amber)}
   #message{max-width:88vw;text-align:center;white-space:normal;bottom:39%}
 }
 @media(max-height:520px){#dogActions{right:calc(20px + env(safe-area-inset-right));bottom:118px}#message{bottom:12%}}
+.clima{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.clima button{flex-direction:column;align-items:flex-start;color:var(--milk);background:#091e1d70;border:1px solid #e6c59255;border-radius:8px;padding:8px 10px}
+.clima span{font-size:.77rem;display:flex;align-items:center;gap:4px}
+.clima strong{font:1.04rem Georgia,serif;color:var(--amber);margin-top:3px}
+.clima kbd{background:transparent;box-shadow:none;padding:0;min-width:0;color:#e8c19c}
+.clima button:hover{border-color:var(--amber)}
+body.quiet header,body.quiet footer,body.quiet #dogActions,body.quiet #pad,body.quiet #message{display:none}
+@media(pointer:coarse),(max-width:560px){.clima kbd{display:none}.clima button{padding:9px 5px}.clima strong{font-size:.91rem}}
+#device{color:#c6c5b7;text-align:left;font-size:.78rem;line-height:1.35;overflow-wrap:anywhere;margin:4px 0 12px}
+#renderer{color:var(--amber);font-weight:600}
+.engine{gap:6px;flex-wrap:wrap}

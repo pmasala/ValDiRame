@@ -10,14 +10,30 @@ let renderGPU=null,fps=0,lastBatch=0,workMs=0;
 function fallback(reason){
   if(reason)console.warn('Val di Rame · modalità software',reason);
   overlay.hidden=true;renderGPU=null;frameImage=null;
-  $('renderer').textContent='Software · WebAssembly';
+  $('renderer').textContent='CPU · WebAssembly';
+  $('device').textContent=typeof reason==='string'?reason:'Errore del renderer WebGL 2. Dettagli nella console.';
 }
-overlay.addEventListener('webglcontextlost',()=>fallback('Contesto grafico perso'));
+overlay.addEventListener('webglcontextlost',()=>{
+  fallback('Contesto WebGL 2 perso. Ricarica la pagina per riprovare.');pendingResize=true;
+});
+function describeGL(gl){
+  let renderer='';
+  try{
+    const ext=gl.getExtension('WEBGL_debug_renderer_info');
+    if(ext)renderer=gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||'';
+  }catch{ /* The browser may deliberately withhold the driver name. */ }
+  const software=/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver|warp renderer|lavapipe/i.test(renderer);
+  $('renderer').textContent=software?'WebGL 2 · software':'WebGL 2';
+  $('device').textContent=renderer||'Il browser non espone il nome del dispositivo grafico.';
+}
 const audio=soundscape(),panel=$('panel'),keys=new Set();
 const TAU=Math.PI*2;
 const clip=(v,l,h)=>Math.max(l,Math.min(v,h));
 const [yaw0,pitch0]=views[0];
 let wasm,frameImage,flags=0,paused=false,az=yaw0,pitch=pitch0,zoom=8.5;
+const weatherNames=['Variabile','Pioggia','Nuvoloso','Sereno'];
+const windNames=['Di valle','Inverso','Calma'];
+let targetZoom=zoom,landscape=false;
 let analog={x:0,y:0},delayed,prevTime=0,closeUp=0;
 let width,height,ratio=1,counter=0,work=0,first=true,pendingResize=false;
 const positions=[{},{}];
@@ -80,6 +96,8 @@ function visit(id,silent=false){
   const [yaw,elevation,distance,name]=views[id-1];
   release();flags=0;prevTime=0;
   wasm.preset(id);az=yaw;pitch=elevation;zoom=distance;closeUp=0;
+  targetZoom=zoom;landscape=id===1;
+  updateClimateUI();
   if(!silent)toast(name);
 }
 for(const [i,view] of views.entries()){
@@ -89,11 +107,16 @@ for(const [i,view] of views.entries()){
   button.onclick=()=>{visit(i+1);panel.close()};
   $('viste').append(button);
 }
+function updateClimateUI(){
+  $('weather').querySelector('strong').textContent=weatherNames[wasm.readState(69)];
+  $('wind').querySelector('strong').textContent=windNames[wasm.readState(70)];
+  $('view').querySelector('strong').textContent=targetZoom>18?'Panorama':targetZoom<10?'Vicina':'Ampia';
+}
 function action(key){
   if(!wasm)return;
   if(/^Digit[1-4]$/.test(key)){visit(Number(key.at(-1)));if(paused)panel.close();return;}
-  if(key==='KeyM'||key==='Escape'){pause(key==='KeyM');return;}
-  if(paused&&key!=='KeyR'&&key!=='KeyQ')return;
+  if(key==='KeyM'||key==='Escape'){document.body.classList.remove('quiet');pause(key==='KeyM');return;}
+  if(paused&&!['KeyR','KeyQ','KeyN','KeyL','KeyV'].includes(key))return;
   switch(key){
     case 'KeyC':flags|=2;toast(wasm.readState(2)?'Viandante':'San Bernardo');break;
     case 'KeyE':flags|=8;audio.whistle();toast('Richiamo');break;
@@ -107,7 +130,16 @@ function action(key){
       else if(wasm.readState(6)<0||wasm.readState(12)<0)toast('Raggiungete la riva insieme');
       else toast('Avvicinati al San Bernardo');
       break;
-    case 'KeyV':zoom=zoom<11?15:7.3;break;
+    case 'KeyV':
+      targetZoom=targetZoom<10?15:targetZoom<18?25:8.5;
+      landscape=false;updateClimateUI();break;
+    case 'KeyN':
+      wasm.weather((wasm.readState(69)+1)%weatherNames.length);
+      updateClimateUI();toast('Meteo · '+weatherNames[wasm.readState(69)]);break;
+    case 'KeyL':
+      wasm.breeze((wasm.readState(70)+1)%windNames.length);
+      updateClimateUI();toast('Vento · '+windNames[wasm.readState(70)]);break;
+    case 'KeyI':document.body.classList.toggle('quiet');break;
     case 'KeyR':visit(1);break;
     case 'KeyH':{
       const hour=wasm.readState(1);
@@ -126,6 +158,9 @@ function action(key){
 }
 const bindings={roam:'KeyG',roamTouch:'KeyG',pat:'KeyP',patTouch:'KeyP',audio:'KeyB',expand:'KeyF',carto:'KeyM',menu:'Escape',swap:'KeyC',call:'KeyE',hour:'KeyH',whistleBtn:'KeyE',pawBtn:'KeyC'};
 for(const [id,key] of Object.entries(bindings))$(id).onclick=()=>action(key);
+for(const [id,key] of [['weather','KeyN'],['wind','KeyL'],['view','KeyV']]){
+  $(id).onclick=()=>{panel.close();action(key)};
+}
 $('reset').onclick=()=>{action('KeyR');panel.close()};
 $('wait').onclick=()=>{action('KeyQ');panel.close()};
 $('resume').onclick=$('dismiss').onclick=()=>panel.close();
@@ -154,7 +189,7 @@ canvas.addEventListener('pointermove',e=>{
   drag.x=e.clientX;drag.y=e.clientY;
 });
 canvas.onlostpointercapture=()=>drag=null;
-canvas.onwheel=e=>{e.preventDefault();zoom=clip(zoom+e.deltaY*.008,4.7,17)};
+canvas.onwheel=e=>{e.preventDefault();landscape=false;targetZoom=clip(targetZoom+e.deltaY*.008,4.7,25);updateClimateUI()};
 canvas.oncontextmenu=e=>e.preventDefault();
 const pad=$('pad');
 function joy(e){
@@ -223,10 +258,14 @@ function tick(now){
     const x=Math.cos(az)*fwd-Math.sin(az)*side,y=Math.sin(az)*fwd+Math.cos(az)*side;
     wasm.step(x,y,flags|Number(sprint),dt,keys.has('KeyT')?180:1);flags=0;
     sample();audio.update(wasm,positions,wasm.readState(2),az);
+    if(landscape&&(Math.hypot(fwd,side)>.045||wasm.readState(52)===6)){
+      targetZoom=8.5;landscape=false;updateClimateUI();
+    }
+    zoom+=(targetZoom-zoom)*(1-Math.exp(-dt*2.7));
     const framing=innerWidth<innerHeight?Math.min(1.37,Math.sqrt(.83*innerHeight/innerWidth)):1;
     const pet=wasm.readState(52)===6;
     closeUp+=((pet?1:0)-closeUp)*(1-Math.exp(-dt*3.1));
-    const distance=(zoom+(Math.min(zoom,4.35)-zoom)*closeUp)*Math.max(1,framing);
+    const distance=Math.min(25,(zoom+(Math.min(zoom,4.35)-zoom)*closeUp)*Math.max(1,framing));
     const tilt=pitch+(-.235-pitch)*closeUp;
     if(renderGPU){
       try{renderGPU(width,height,az,tilt,distance,dt)}
@@ -246,7 +285,7 @@ function tick(now){
     if(counter>=25||(counter>=4&&now-lastBatch>=500)){
       fps=Math.round(1000*(counter-1)/Math.max(1,now-lastBatch));
       workMs=Math.round(work/counter);
-      if((workMs>36||(renderGPU&&fps<26))&&ratio>.58){ratio*=.86;pendingResize=true}
+      if((workMs>(renderGPU?36:29)||(renderGPU&&fps<26))&&ratio>.58){ratio*=.86;pendingResize=true}
       else if(work/counter<14&&fps>49&&ratio<.99){ratio=Math.min(1,ratio*1.08);pendingResize=true}
       work=counter=0;
     }
@@ -260,13 +299,16 @@ async function start(){
   wasm._initialize();wasm.reset();wasm.prepare();
   paintTrees(wasm);
   try{
-    const gl=query.get('renderer')==='cpu'?null:overlay.getContext('webgl2',{alpha:false,antialias:false,depth:false});
+    const cpu=query.get('renderer')==='cpu';
+    const options={alpha:false,antialias:false,depth:false};
+    const gl=cpu?null:(overlay.getContext('webgl2',{...options,powerPreference:'high-performance'})
+      ||overlay.getContext('webgl2',options));
     if(gl){
       const {createRenderer}=await import('./gpu.js');
       renderGPU=createRenderer(gl,wasm);
       overlay.hidden=false;
-      $('renderer').textContent='WebGL 2';
-    }else fallback();
+      describeGL(gl);
+    }else fallback(cpu?'Modalità CPU richiesta dal parametro renderer=cpu.':'Il browser non ha fornito un contesto WebGL 2.');
   }catch(e){fallback(e)}
   const view=Number(query.get('vista'));
   visit(Number.isInteger(view)&&views[view-1]?view:1,true);

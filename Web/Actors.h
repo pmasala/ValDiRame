@@ -112,11 +112,13 @@ void traveller(const Rig& r,float stride,float move,float swim){
     r.ball(0x3c5456,{0,0,1.03f+bob},{.201f,.257f,.39f},swim*.38f+.06f+run*.10f+pet*.14f);
     r.ball(0x492f25,{0,0,.858f+bob},{.221f,.248f,.088f});
     // Wind and gait disturb the hem independently.
+    float breeze=gust(r.anchor.x,r.anchor.y,1.15f);
+    float flutter=breeze*(.86f+.33f*sinf(wind));
     auto cape=[&](int j,int i){
         float a=(i-6)*.238f,f=j*.5f;
-        return r.pos(-cosf(a)*(.218f+(.18f+.15f*run+.18f*swim)*f)+.046f*sinf(i*3.f+t*2)*f,
-            (.29f+.12f*f)*sinf(a)+.045f*sinf(wind)*f,
-            1.335f+bob-f*(.75f-.105f*run-.20f*swim-.045f*sinf(i*2.f+t*2)-.08f*abs(a)));
+        return r.pos(-cosf(a)*(.218f+(.18f+.15f*run+.18f*swim)*f)+.036f*sinf(i*3.f+t*2)*f*(abs(breeze)+run),
+            (.29f+.12f*f)*sinf(a)+.143f*flutter*f*f,
+            1.335f+bob-f*(.75f-.105f*run-.20f*swim-.04f*(abs(breeze)+run)*sinf(i*2.f+t*2)-.119f*abs(flutter)-.08f*abs(a)));
     };
     for(int i=0;i<12;i++)for(int j=0;j<2;j++){
         Color cloth=mix(0x8c321f,0xc3572f,noise(i,5)*.81f);
@@ -131,8 +133,8 @@ void traveller(const Rig& r,float stride,float move,float swim){
     r.ball(0xea792b,{0,0,1.36f+bob},{.216f,.261f,.115f});
     // A loose copper scarf draws a short, delayed arc behind the shoulder.
     V knot{-.065f,-.21f,1.34f+bob};
-    V tip{-.46f-.23f*run,-.28f+.09f*sinf(wind),1.19f+bob+.095f*sinf(wind+.4f)+.13f*run};
-    V mid=(knot+tip)*.5f+V{0,-.045f,.055f*cosf(wind)};
+    V tip{-.46f-.23f*run,-.28f+.142f*flutter,1.19f+bob+.112f*abs(breeze)*(.7f+sinf(wind+.4f))+.13f*run};
+    V mid=(knot+tip)*.5f+V{0,-.045f,.055f*flutter*cosf(wind)};
     auto scarf=[&](V k){return r.pos(k.x,k.y,k.z);};
     V fold{0,0,.072f};
     quad(scarf(knot),scarf(mid),scarf(mid+fold),scarf(knot+fold),lit(0xe8752d));

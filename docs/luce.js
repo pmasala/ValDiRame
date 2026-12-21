@@ -7,7 +7,20 @@ precision highp sampler2DArray;
 precision highp sampler2D;
 uniform vec3 eye,forward,right,up,sun,timeLight,tint,haze,centre;
 uniform vec2 scale;
-uniform vec4 people;
+uniform vec4 people,climate;
+uniform sampler2D windTex,paperTex;
+uniform float travel;
+#define cover climate.x
+#define rain climate.y
+#define wet climate.z
+#define flow climate.w
+#define overcast smoothstep(.14,1.,cover)
+float gust(vec2 p,float delay){
+  vec2 lee=textureLod(windTex,(p+125.5)/251.,0.).rg;
+  float u=dot(vec2(.28,.96),p)-travel+flow*delay;
+  float front=smoothstep(0.,1.,(cos(u*.143)+.14)*.91);
+  return flow*(.21+.26*cover+.84*front)*(1.-(flow<0.?lee.g:lee.r));
+}
 uniform int pass;
 #define day timeLight.x
 #define gold timeLight.y
@@ -62,8 +75,9 @@ vec3 atmosphere(vec3 c,vec3 p,float d){
     }
     c+=vec3(.266,.105,.034)*pool*(1.-day);
   }
-  float mist=(1.-exp(-.009*max(d-4.,0.)))*(.69+.19*gold)*exp(-.033*max(p.z,0.));
-  return mix(c,haze,mist);
+  float mist=(1.-exp(-(.008+.018*rain)*max(d-5.,0.)))*(.66+.24*rain)*exp(-.024*max(p.z,0.));
+  vec3 air=mix(haze,vec3(.56,.39,.39),.28*gold);
+  return mix(c,air,mist);
 }
 `;
 export const surfaceVertex=common+`
@@ -86,21 +100,41 @@ void main(){
   vec3 c=pigment;
   if(material==1){
     // Broken highlights and deep, layered washes on the rock faces.
-    vec2 axis=vec2(world.x*.19+world.y*.31+world.z*.062,world.z*.052);
-    float rock=pigmentNoise(axis)+.46*pigmentNoise(axis*2.7);
-    c=mix(c,haze,.24*exp(-abs(world.z)*.032));
-    c*=.897+.14*rock;
-    c+=gold*vec3(.09,.041,.018)*smoothstep(.91,1.21,rock);
+    float radius=length(world.xy);
+    float height=world.z/(radius+1.);
+    // The tints follow long diagonal seams. Pigment pools at the dry edge.
+    vec2 face=vec2(239.*atan(world.y,world.x)+.084*radius,world.z);
+    vec2 uv=vec2(face.y*.64+face.x*.45,face.x-.49*face.y)/122.;
+    vec2 clay=texture(paperTex,uv).rg-.5;
+    float fold=texture(paperTex,uv*.42+clay*.009).g;
+    float flank=smoothstep(.18,.75,fold+clay.r*.26+clay.g*.32);
+    float low=1.-smoothstep(.012,.36,height+clay.y*.08);
+    vec3 slate=mix(vec3(.233,.276,.346),vec3(.507,.399,.431),smoothstep(165.,390.,radius));
+    vec3 peach=mix(vec3(.632,.432,.387),vec3(1.,.616,.347),low);
+    vec3 rock=mix(slate,peach,.67*flank*flank);
+    float veil=smoothstep(.32,.68,texture(paperTex,vec2(.014*face.x-.026*face.y,face.y*.01)).g);
+    rock=mix(rock,vec3(.91,.515,.352),.4*low*low+.14*veil);
+    rock=mix(rock,vec3(.303,.305,.382),.34*smoothstep(50.,110.,world.x)*flank*(1.-low));
+    rock+=vec3(.148,.059,.009)*smoothstep(.68,.75,fold+.29*clay.r+.13*clay.g);
+    float toward=dot(normalize(world.xy),normalize(sun.xy))*.5+.5;
+    c=mix(c,mix(rock*vec3(.74,.82,.99),rock,toward),.88*gold);
+    c*=.993+.13*clay.r+.135*clay.g;
+    c=mix(c,haze,.32*rain);
+    c+=gold*vec3(.115,.046,.006)*smoothstep(.68,.87,fold+.29*clay.r);
   }else{
     float shade=shadow(world);
     if(material==0){
-      vec2 uv=world.xy*vec2(1.34,2.4);
-      float wash=pigmentNoise(uv)+.38*pigmentNoise(uv*4.3);
-      c*=tint*(.81+.27*wash);
-      c+=vec3(.063,.044,.008)*smoothstep(.89,1.24,wash)*day;
-      c*=1.-.16*smoothstep(.57,.87,pigmentNoise(world.xy*.059+time*vec2(.036,.015)));
+      vec2 wash=texture(paperTex,world.yx*vec2(.066,.14)).rg;
+      vec2 brush=texture(paperTex,world.yx*vec2(.21,.52)).rg;
+      float broken=wash.r*.43+wash.g*.32+brush.r*.25;
+      c*=tint*(.57+.71*broken);
+      c+=vec3(.16,.083,.012)*smoothstep(.58,.75,broken)*day;
+      c*=1.-.26*smoothstep(.48,.72,texture(paperTex,(world.yx-travel*vec2(.18,.05))*.013).g);
+      c*=1.-.22*wet;
+      c+=wet*day*vec3(.14,.155,.16)*smoothstep(.61,.74,wash.g+.19*brush.r);
     }
-    if(day>.1)c*=mix(vec3(1.),vec3(.46,.59,.74),shade*day*(material==0?1.:.62));
+    if(day>.1)c*=mix(vec3(1.),vec3(.38,.51,.68),shade*day*(material==0?1.:.62)*(1.-.79*overcast));
+    if(material==2)c*=.915+.138*texture(paperTex,(world.xy+world.z*vec2(.12,1.3))*.45).r;
     c=atmosphere(c,world,d);
   }
   ink=vec4(c,1.);
@@ -128,13 +162,14 @@ void main(){
   brightness=shape.z;
   world=root;
   float depth=dot(root-eye,forward);
-  bool blocked=tree&&depth<length(eye-centre)&&depth>-.1&&abs(dot(root-eye,right))<h*.15;
+  bool blocked=tree&&depth<length(eye-centre)&&depth>-.1&&abs(dot(root-eye,right))<h*(depth<9.?.62:.16);
   if((pass!=2 && (blocked||depth<.32)) || (k>5.5 && (d>39.||pass!=0)) ||
      (pass==2 && distance(root.xy,centre.xy)>60.) ||
      (slice>0&&d>74.&&pass!=2) || (slice==2&&!tree)){
     gl_Position=vec4(2.,2.,2.,1.);return;
   }
-  float wave=sin(time*2.4+.42*sin(time*.59)-.53*root.y+.19*root.x);
+  float wind=gust(root.xy,tree?2.45:.0);
+  float wave=wind*(.96+.38*sin(time*2.4+.42*sin(time*.59)-.53*root.y+.19*root.x));
   float brush=smoothstep(.0,1.,1.-min(distance(root.xy,people.xy),distance(root.xy,people.zw)));
   if(stem==1){
     float phi=heading+(float(slice-3)+v.x)*1.04719755;
@@ -146,9 +181,14 @@ void main(){
     float phi=heading+float(slice)*(tree?1.04719755:1.57079633);
     vec2 side=vec2(cos(phi),sin(phi));
     if((!tree&&k>5.5)||(d>74.&&pass!=2))side=right.xy;
+    // Keep an edge-on leaf card from stretching into a dark, vertical seam.
+    if(tree&&pass!=2&&abs(dot(side,right.xy))<.12&&d<74.){
+      gl_Position=vec4(2.,2.,2.,1.);return;
+    }
     world.xy+=side*((v.x-.5)*shape.y*h);
     world.z+=h*v.y*(tree?1.:1.-.61*brush)-(tree?.155:.047);
-    world.xy+=vec2(.44,1.)*wave*v.y*h*(tree?.009:.117);
+    world.xy+=vec2(.28,.96)*wave*v.y*h*(tree?.018:.39);
+    if(!tree)brightness*=.92+.19*abs(wave);
     if(!tree)world.xy+=normalize(root.xy-(distance(root.xy,people.xy)<distance(root.xy,people.zw)?people.xy:people.zw)+vec2(.0001))*brush*v.y*.23;
     brightness*=.94+.08*cos(phi);
   }
@@ -168,18 +208,22 @@ void main(){
   float d=distance(world,eye);
   float dark=shadow(world);
   // Preserve the painted silvery edges of thin grass at lower mip levels.
-  vec3 paint=c.rgb*brightness*tint;
-  if(uvw.z>5.5)paint*=1.+.67*(1.-c.a);
-  paint*=mix(vec3(1.),vec3(.47,.59,.74),dark*day);
-  float light=gold*(1.-dark)*smoothstep(.28,.92,1.-uvw.y);
-  paint+=vec3(.185,.080,.016)*light;
+  vec2 brush=texture(paperTex,vec2(world.x*.15+world.y*.24,world.z*.24)).rg;
+  vec3 paint=c.rgb*brightness*tint*(.79+.26*brush.r+.16*brush.g);
+  if(stem==1)paint*=.64+.61*texture(paperTex,vec2(world.z*.087,world.x+world.y)).r;
+  paint*=1.-wet*.16;
+  if(uvw.z>5.5)paint*=1.+.36*(1.-c.a);
+  paint*=mix(vec3(1.),vec3(.47,.59,.74),dark*day*(1.-overcast*.78));
+  float light=gold*(1.-dark)*smoothstep(.28,.92,1.-uvw.y)*smoothstep(.22,.75,brush.g+brush.r*.28);
+  paint+=vec3(.23,.081,.009)*light;
+  paint*=mix(vec3(1.),vec3(.68,.81,.94),gold*(1.-smoothstep(7.,35.,d))*.78);
   ink=vec4(atmosphere(paint,world,d),1.);
 }`;
 export const screenVertex=common+`
 out vec2 uv;
 void main(){
   uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
-  gl_Position=vec4(uv*2.-1.,0.,1.);
+  gl_Position=vec4(uv*2.-1.,.999999,1.);
 }`;
 export const skyFragment=common+`
 in vec2 uv;
@@ -191,19 +235,25 @@ void main(){
   float altitude=max(0.,ray.z);
   vec3 top=mix(vec3(.032,.068,.17),vec3(.26,.59,.76),day);
   vec3 base=mix(vec3(.35,.34,.51),vec3(1.,.865,.68),day);
-  base=mix(base,vec3(1.,.57,.32),gold);
+  base=mix(base,vec3(1.,.528,.215),gold);
   top=mix(top,vec3(.39,.39,.61),gold);
-  vec3 sky=mix(base,top,smoothstep(0.,.59,altitude));
-  vec2 co=ray.xy/(.035+altitude)*vec2(1.65,2.97)+time*vec2(.055,.016);
-  float vapor=pigmentNoise(co)*.51+pigmentNoise(co*2.1)*.27+pigmentNoise(co*4.4)*.13+pigmentNoise(co*9.3)*.07;
+  vec3 sky=mix(base,top,smoothstep(.02,.73,altitude));
+  vec2 co=ray.xy/(.16+altitude)*vec2(.29,.176)-travel*vec2(.00062,.00117);
+  vec2 cloudInk=texture(paperTex,co).rg;
+  float vapor=.57*cloudInk.g+.13*cloudInk.r+.30*texture(paperTex,co*2.14-travel*.00028).g;
+  sky=mix(sky,mix(vec3(.03,.07,.131),vec3(.384,.479,.577),day),overcast*.83);
   vec3 cloud=mix(vec3(.23,.23,.36),vec3(1.,.948,.86),day);
   cloud=mix(cloud,vec3(1.,.691,.44),gold);
-  sky=mix(sky,cloud,smoothstep(.405,.68,vapor)*smoothstep(.016,.16,altitude)*.83);
+  cloud=mix(cloud,mix(vec3(.1,.14,.21),vec3(.55,.586,.615),day),overcast);
+  sky=mix(sky,cloud,smoothstep(.45-.25*cover,.68,vapor)*smoothstep(.016,.23,altitude)*.67);
+  sky+=vec3(.174,.035,-.028)*gold*smoothstep(.57,.71,cloudInk.r+.097*vapor);
   float s=distance(ray,normalize(sun));
-  sky+=mix(vec3(.08,.095,.15),vec3(.349,.193,.049),day)/(1.+27.*s*s);
-  sky=mix(sky,mix(vec3(.84,.9,1.),vec3(1.,.979,.812),day),1.-smoothstep(.021,.023,s));
+  float east=clamp(.5+.5*sun.x,0.,1.);
+  sky=mix(sky,vec3(.791,.619,.654),gold*(1.-east)*.56);
+  sky+=mix(vec3(.08,.095,.15),vec3(.27,.095,.008),day)*(1.-overcast)/(1.+28.*s*s);
+  sky=mix(sky,mix(vec3(.84,.9,1.),vec3(1.,.979,.812),day),(1.-smoothstep(.021,.024,s))*(1.-gold)*(1.-overcast));
   vec2 stars=ray.xy*243./(.56+altitude);
-  if(day<.96 && hash(floor(stars))>.989)sky+=vec3(1.,.93,.77)*(1.-day)*(1.-smoothstep(.015,.16,length(fract(stars)-.5)))*(.77+.21*cos(time*2.+stars.x));
+  if(day<.96 && vapor+cover*.46<.68 && hash(floor(stars))>.989)sky+=vec3(1.,.93,.77)*(1.-day)*(1.-smoothstep(.015,.16,length(fract(stars)-.5)))*(.77+.21*cos(time*2.+stars.x));
   ink=vec4(sky,1.);
 }`;
 export const waterVertex=common+`
@@ -234,26 +284,39 @@ void main(){
     ripples+=exp(-b*b*398.)*(1.-age);
     displacement+=v/(.02+r)*cos(28.*b)*exp(-b*b*24.)*(1.-age)*.028;
   }
-  vec2 current=vec2(p.x*3.1-time*.94,p.y*1.15+time*.27);
-  float sheen=pigmentNoise(current)+.57*pigmentNoise(current*2.89+vec2(.0,time*.53));
-  float wave=sin(p.x*3.1-p.y+time*2.34)+.27*sin(p.y*6.2-time*1.69)+1.55*(sheen-.786);
-  vec2 offset=vec2(.005*(sheen-.6),.012*wave)+displacement;
+  float breeze=gust(p,1.05);
+  vec2 current=vec2(p.y*.067-travel*.003,p.x*.34-time*.051);
+  vec2 wash=texture(paperTex,current).rg;
+  float sheen=wash.x+.57*texture(paperTex,current*1.77+time*.021).r;
+  float wave=(sheen-.786)*(1.12+1.66*abs(breeze))+.19*sin(p.x*2.-time*1.3);
+  if(rain>.01 && d<40.){
+    vec2 cell=p*1.66;
+    float h=hash(floor(cell));
+    float age=fract(h+time*1.74);
+    float r=length(fract(cell)-.5);
+    float ring=1.-smoothstep(.01,.055,abs(r-age*.44));
+    ripples+=.48*rain*ring*(1.-age)*smoothstep(.32,.54,h)*(1.-smoothstep(14.,40.,d));
+  }
+  vec2 offset=vec2(.005*(sheen-.6),.009*wave)+displacement;
   vec3 reflection=texture(mirrorTex,gl_FragCoord.xy/size+offset).rgb;
   float bank=texture(bankTex,(p+125.5)/251.).r*8.-4.;
   float foam=1.-smoothstep(.005,.145,abs(bank+.067*wave+.15));
   vec3 blue=mix(vec3(.035,.107,.173),vec3(.142,.393,.441),day);
   float grazing=pow(1.-abs(ray.z),3.);
-  vec3 c=mix(blue,reflection,.305+.59*grazing);
+  blue=mix(blue,mix(vec3(.077,.151,.185),vec3(.233,.331,.424),smoothstep(0.,20.,d)),gold);
+  vec3 c=mix(blue,reflection,.252+.43*grazing);
   float flare=dot(normalize(ray.xy+offset*2.7),normalize(sun.xy));
-  float sunPath=smoothstep(.966,.9998,flare)*gold;
-  c=mix(c,vec3(1.,.501,.255),sunPath*(.32+.17*wave));
-  c+=vec3(.55,.41,.201)*smoothstep(.999,1.,flare)*gold*(.45+.7*sheen);
-  c+=(sheen-.72)*vec3(.089,.12,.128)*day;
-  c*=1.-.31*shadow(world)*day;
-  c+=smoothstep(1.09,1.31,sheen)*day*vec3(.31,.304,.246);
-  c+=vec3(.31,.305,.212)*foam*(.18+day)*smoothstep(.36,1.08,sheen);
+  float sunPath=smoothstep(.991,.99996,flare)*gold;
+  c=mix(c,vec3(.866,.386,.216),sunPath*(.21+.30*wash.g+.13*wave));
+  c=mix(c,vec3(.186,.298,.36),gold*.38*(1.-sunPath));
+  c+=vec3(.48,.356,.226)*smoothstep(.99998,1.,flare)*gold*(.35+.53*sheen);
+  c+=(sheen-.72)*vec3(.083,.108,.11)*day;
+  c*=1.-.37*shadow(world)*day*(1.-overcast);
+  c+=smoothstep(1.24,1.46,sheen)*day*vec3(.27,.243,.19);
+  c+=vec3(.27,.264,.18)*foam*(.18+day)*smoothstep(.67,1.08,sheen);
+  c+=vec3(.18,.15,.115)*day*smoothstep(.72,.83,texture(paperTex,current*vec2(.46,.51)).r);
   c+=vec3(.69,.78,.785)*min(1.,ripples)*(.38+.62*day);
-  ink=vec4(c,.83+.17*grazing);
+  ink=vec4(c,.94+.06*grazing);
 }`;
 // Final wash. Reconstruct the camera ray and stop the light integration at
 // the first visible surface. Only sunlit samples scatter golden valley mist.
@@ -264,33 +327,33 @@ out vec4 ink;
 void main(){
   vec2 px=1./vec2(textureSize(canvasTex,0));
   vec2 paper=gl_FragCoord.xy;
-  float fiber=pigmentNoise(paper*vec2(.34,.61));
-  float pool=pigmentNoise(paper*vec2(.064,.12));
+  vec4 sheet=texture(paperTex,paper/512.);
+  float fiber=sheet.z,pool=sheet.r;
   vec2 v=(uv*2.-1.)/scale;
   vec3 ray=forward+right*v.x+up*v.y;
   float z=.18003/(1.00030-(texture(depthTex,uv).r*2.-1.));
-  vec2 daub=(vec2(fiber,pool)-.5)*px*1.98;
+  vec2 daub=(sheet.rg-.5)*px*3.31+(sheet.ba-.5)*px*1.21;
   vec3 c=texture(canvasTex,uv+daub).rgb;
   vec3 a=texture(canvasTex,uv+vec2(px.x*1.6,px.y*.52)).rgb;
   vec3 b=texture(canvasTex,uv-vec2(px.x*1.6,px.y*.52)).rgb;
   c=mix(c,(a+b)*.5,.20+.25*pool);
   float boundary=length(a-b);
-  c*=1.-.086*min(boundary,1.);
+  c*=1.-.154*min(boundary,1.)*(.44+sheet.g);
   c*=.976+.031*fiber+.017*pool;
   vec3 skyDir=normalize(sun);
   float facing=max(0.,dot(normalize(ray),skyDir));
-  if(day>.04){
+  if(day>.04&&overcast<.93){
     float farT=min(39.,z),glow=0.;
     vec3 ca=lightSpace(eye)*.5+.5;
-    vec3 stepV=(lightSpace(eye+ray*farT)*.5+.5-ca)/10.;
+    vec3 stepV=(lightSpace(eye+ray*farT)*.5+.5-ca)/7.;
     ca+=stepV*(.33+.34*hash(paper));
-    for(int i=0;i<10;i++){
+    for(int i=0;i<7;i++){
       float shade=texture(shadowTex,ca.xy).r;
       glow+=step(ca.z,shade+.0006)*step(max(abs(ca.x-.5),abs(ca.y-.5)),.5);
       ca+=stepV;
     }
-    float strength=day*(.040+.166*pow(facing,6.))*(.55+.67*gold);
-    c+=vec3(1.,.698,.38)*glow*.1*strength*(1.-exp(-farT*.055));
+    float strength=day*(.024+.118*pow(facing,6.))*(.55+.67*gold)*(1.-overcast);
+    c+=vec3(1.,.606,.296)*(glow/7.)*strength*(1.-exp(-farT*.055));
   }
   if(day<.93){
     // Pool the pigment of small lanterns into the surrounding night.
@@ -302,5 +365,30 @@ void main(){
     }
     c+=.034*bloom*(1.-smoothstep(.0,.93,day));
   }
+  float value=dot(c,vec3(.29,.59,.12));
+  float halfTone=1.-smoothstep(.12,.59,value);
+  c=mix(c,c*vec3(.74,.87,.94)+vec3(.018,.021,.029),gold*halfTone);
+  c+=(sheet.a-.5)*.021;
   ink=vec4(c,1.);
 }`;
+
+// World-space rain in a moving box. The solid depth buffer occludes drops.
+export const rainVertex=common+`
+out float opacity;
+const vec2 corners[6]=vec2[](vec2(0,0),vec2(1,0),vec2(1,1),vec2(0,0),vec2(1,1),vec2(0,1));
+void main(){
+  float id=float(gl_VertexID/6);
+  vec2 uv=corners[gl_VertexID%6];
+  vec3 n=vec3(hash(vec2(id,3)),hash(vec2(id,7)),hash(vec2(id,19)));
+  vec3 size=vec3(28.,28.,14.);
+  vec3 p=eye+mod(n*size+vec3(.09*travel,.31*travel,-time*(8.+n.x*4.))-eye+size*.5,size)-size*.5;
+  float d=distance(eye,p);
+  p+=right*(uv.x-.5)*(.005+.0013*d)+vec3(-.052*flow,-.167*flow,1.)*uv.y*(.13+.16*n.y);
+  opacity=.41*(.5+.5*day)*smoothstep(.9,3.,d)*(1.-smoothstep(9.,14.,d))*(1.-uv.y);
+  gl_Position=project(p);
+}`;
+export const rainFragment=common+`
+in float opacity;
+out vec4 ink;
+void main(){ink=vec4(.71,.81,.87,opacity);}
+`;

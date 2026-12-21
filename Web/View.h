@@ -10,6 +10,8 @@ void water(const rame::Ford& world){
         float d=1.f/q;
         float ripple=sinf(1.47f*d-t*2.7f)+.6f*cosf(5.47f*d+t*2.36f)+.21f*sinf(d*15+t*2);
         float spec=sat(1.f-abs(ripple)*.7f);
+        float pressure=gust(cam.pos.x+cam.forward.x*d,cam.pos.y+cam.forward.y*d,1.05f);
+        ripple*=.31f+.46f*abs(pressure);
         int ry=clamp(int(2*cam.horizon-y+ripple*5),0,height-1);
         for(int x=0;x<width;x++){
             int i=y*width+x;
@@ -18,7 +20,7 @@ void water(const rame::Ford& world){
             float wx=cam.pos.x+(cam.forward.x+cam.right.x*lateral+cam.up.x*((height*.5f-y)/cam.focal))*d;
             float wy=cam.pos.y+(cam.forward.y+cam.right.y*lateral+cam.up.y*((height*.5f-y)/cam.focal))*d;
             if(abs(wx)>125||abs(wy)>48)continue;
-            float grain=noise((x+int(t*4))>>4,y);
+            float grain=noise((x+int(sky.travel))>>4,y);
             float wave=ripple+.63f*(grain-.5f);
             int rx=clamp(x+int(5*wave),0,width-1);
             int row=clamp(ry+int((grain-.5f)*9),0,height-1);
@@ -28,7 +30,8 @@ void water(const rame::Ford& world){
             Color c=mix(blue,reflection,.37f+.28f*sat(d*.04f)+.044f*wave);
             if(depth[i]>0)c=mix(c,unpack(pixels[i]),.35f*sat(1-abs(q/depth[i]-1)*4));
             c=mix(c,0xec8862,zenith*zenith*gold*.63f);
-            if(disc.q>0 && dist<.016f+.023f*(spec+.4f*grain))c=mix(c,0xffdb89,(.39f+.55f*spec)*gold);
+            if(disc.q>0 && dist<.002f+.007f*(spec+.4f*grain))c=mix(c,0xffc28e,(.29f+.32f*spec)*gold);
+            if(sky.rain>.01f&&noise(x>>2,y+int(t*16))>.984f)c=mix(c,0xb5cdd1,sky.rain*.46f);
             c=c+Color(8,10,12)*(wave*.65f*day);
             if(grain>.96f && spec>.74f)c=c+Color(42,45,36)*day;
             pixels[i]=c.pack();depth[i]=q;
@@ -126,13 +129,19 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
     V eye=focus-V{cosf(yaw)*cosf(pitch),sinf(yaw)*cosf(pitch),sinf(pitch)}*distance;
     eye.z=max(eye.z,max(.55f,ground(eye.x,eye.y)+.65f));
     float focal=max(w*.724f,h*.99f);
-    cam.setup(w,h,eye,yaw,pitch,focal);
+    // A wide, off-centre composition transitions continuously into pursuit.
+    const float wide=smooth((distance-15.f)/10.f)*smooth((float(w)/h-.64f)/.77f)*(1-petView);
+    eye=eye+V{sinf(yaw),-cosf(yaw),0}*(distance*.093f*wide);
+    camDistance=distance;
+    cam.setup(w,h,eye,yaw,pitch+.224f*wide,focal);
     if(!gpu)memset(depth,0,width*height*sizeof(float));
-    atmosphere();mountains();
-    mountainEnd=vertices;
-    if(!gpu)terrain();
+    atmosphere();
+    if(gpu){mountains();mountainEnd=vertices;}
     village();
-    if(!gpu){forest(sim);water(sim);}
+    if(!gpu){
+        // Resolve foreground depth before spending time on the painted sky.
+        forest(sim);terrain();mountains();paintSky();water(sim);
+    }
     fish(sim);wildlife(sim);
     for(int i=0;i<2;++i){
         auto& body=sim.bodies[i];
@@ -144,10 +153,30 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
         if(i==0)traveller(r,body.stride,moveAmount[i],partner.swim[i]);
         else bernard(r,body.stride,moveAmount[i],partner.swim[i]);
     }
-    if(!gpu)lamplight();
+    if(!gpu){
+        lamplight();
+        for(int i=0;i<int(2200*sky.rain);i++){
+            auto wrap=[](float u,float v){return u-v*floorf(u/v+.5f);};
+            V rel{wrap(28*noise(i,5)+.09f*sky.travel-eye.x,28),
+                  wrap(28*noise(i,7)+.31f*sky.travel-eye.y,28),
+                  wrap(14*noise(i,9)-(8+noise(i,5)*4)*t-eye.z,14)};
+            V p=eye+rel;
+            S a=cam.project(p),b=cam.project(p+V{-.034f*sky.flow,-.12f*sky.flow,.19f});
+            if(a.q<0||a.q>.6f||b.q<0)continue;
+            int len=max(1,int(a.y-b.y));
+            for(int j=0;j<len;j++){
+                float s=float(j)/len;
+                int x=int(lerp1(a.x,b.x,s)),y=int(a.y-j);
+                if(x<0||x>=w||y<0||y>=h)continue;
+                int idx=y*w+x;
+                if(depth[idx]<a.q)pixels[idx]=mix(unpack(pixels[idx]),0xacbdc4,(1-s)*(.12f+.21f*day)).pack();
+            }
+        }
+    }
     firstFrame=false;
     for(int k=0;k<260;k++){
-        float x=noise(k,9)*53-24+sinf(t*.32f+k),y=noise(k,5)*48-23+t*.16f;
+        if(noise(k,12)<sky.rain*.98f)continue;
+        float x=noise(k,9)*53-24+sinf(t*.32f+k),y=noise(k,5)*48-23+sky.travel*.066f;
         y-=48*floorf((y+23)/48);
         V pos{x,y,1.3f+noise(k,17)*4+.41f*sinf(t*1.1f+k)};
         S p=cam.project(pos);

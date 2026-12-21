@@ -62,7 +62,8 @@ struct Camera {
 Camera cam;
 Pixel pixels[MaxPixels];
 float depth[MaxPixels];
-float t,day,gold,wind,clockHour;
+float t,day,gold,wind,clockHour,camDistance;
+bool rocks=false;
 Color haze,tint;
 V sun;
 S disc;
@@ -94,7 +95,16 @@ inline void triangle(S a,S b,S c,Pixel col) {
             const float step=(z-q)/(r-l);
             q+=(x0+.5f-l)*step;
             for(int i=y*width+x0,end=y*width+x1;i<end;++i,q+=step){
-                if(q>depth[i]){pixels[i]=col;depth[i]=q;}
+                if(q>depth[i]){
+                    Pixel final=col;
+                    if(rocks){
+                        int x=i-y*width;
+                        float s=noise((x-y/3)>>4,(y+x/3)>>5);
+                        float fleck=noise((x+y/3)>>2,(y-x/2)>>4);
+                        final=(unpack(col)*(.89f+s*.16f+fleck*.055f)).pack();
+                    }
+                    pixels[i]=final;depth[i]=q;
+                }
             }
         }
     };

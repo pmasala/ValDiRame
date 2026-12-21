@@ -117,3 +117,4 @@ assert.equal(w.memory.buffer,memory);
 console.log('PASS stable memory, maximum observed vertices',peak,'of 65536');
 
 await import('./companion.mjs');
+await import('./weather.mjs');

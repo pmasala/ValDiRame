@@ -4,12 +4,13 @@
 static trail::Map paths;
 static trail::Search planner;
 static trail::Companion partner;
+#include "Weather.h"
 #include "Actors.h"
 
 static rame::Ford world;
 #define API(name) extern "C" __attribute__((export_name(#name)))
 
-API(reset) void reset() { world = rame::Ford{}; partner={}; }
+API(reset) void reset() { world = rame::Ford{}; partner={}; valley::sky={}; }
 API(height) double height(double x, double y) { return rame::terrain({x,y}); }
 API(bank) double bank(double x, double y) { return rame::bank({x,y}); }
 API(river) double river(double x) { return rame::river(x); }
@@ -23,12 +24,15 @@ API(house) double house(int id,int axis)
 // Navigation is built from the same trees and cottages as both renderers.
 static void buildPaths(){
     paths.init();
+    memset(valley::lee,0,sizeof(valley::lee));
     for(int i=0;i<valley::trees;i++){
         const auto& tree=valley::wood[i];
+        valley::windbreak(tree.p.x,tree.p.y,.95f,tree.h*.51f,.54f);
         paths.add({{tree.p.x,tree.p.y},tree.h*.023+.40,0});
     }
     for(int i=0;i<8;i++){
         auto c=valley::cottage(i);
+        valley::windbreak(c.x,c.y,3.54f,13.f,.88f);
         paths.add({{c.x,c.y},2.84,2.54});
     }
 }
@@ -40,9 +44,14 @@ API(step) void step(double x, double y, int flags, double dt, double factor)
     bool first=true;
     world.advanceWith(input,dt,factor,[&](double delta){
         if(first){partner.command(world,paths,flags);first=false;}
+        valley::sky.advance(delta);
         partner.update(world,paths,planner,input,delta);
     });
 }
+API(weather) void weather(int mode){valley::sky.weather=std::clamp(mode,0,3);}
+API(breeze) void breeze(int mode){valley::sky.direction=std::clamp(mode,0,2);}
+API(currentAt) float currentAt(float x,float y){return valley::gust(x,y);}
+API(shelter) uint8_t* shelter(){return &valley::lee[0][0][0];}
 API(readState) double readState(int key)
 {
     switch(key){
@@ -58,6 +67,13 @@ API(readState) double readState(int key)
         case 61:return partner.swim[1];
         case 62:return partner.speed[0].length();
         case 63:return partner.speed[1].length();
+        case 64:return valley::sky.cover;
+        case 65:return valley::sky.rain;
+        case 66:return valley::sky.wet;
+        case 67:return valley::sky.flow;
+        case 68:return valley::sky.travel;
+        case 69:return valley::sky.weather;
+        case 70:return valley::sky.direction;
     }
     if (key == 0) return world.seconds;
     if (key == 1) return world.hour;
