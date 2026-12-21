@@ -5,3 +5,4 @@
 *.webp binary
 *.umap binary
 *.uasset binary
+*.wasm binary

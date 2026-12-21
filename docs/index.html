@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#172623">
+  <title>Val di Rame · Il guado</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./stile.css">
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+  <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.3" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.3 4.3l2.2 2.2m11 11 2.2 2.2M4.3 19.7l2.2-2.2m11-11 2.2-2.2"/></symbol>
+  <symbol id="night" viewBox="0 0 24 24"><path d="M20 15.5A9 9 0 1 1 8.5 4 9 9 0 0 0 20 15.5zM17 3v6m-3-3h6"/></symbol>
+  <symbol id="paw" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><ellipse cx="9" cy="5.6" rx="2.25" ry="3.55"/><ellipse cx="15" cy="5.6" rx="2.25" ry="3.55"/><ellipse cx="4.1" cy="10" rx="2.3" ry="3.1"/><ellipse cx="19.9" cy="10" rx="2.3" ry="3.1"/><path d="M12 10c-3.5 0-9 7-7.5 10 1.4 3 5.2.3 7.5.3s6.1 2.7 7.5-.3c1.5-3-4-10-7.5-10z"/></g></symbol>
+  <symbol id="whistle" viewBox="0 0 24 24"><path d="M4 5l4 4m-6 1 4 1m3-8 2 4M5 15l6-4 2 1a5 5 0 1 1-1 6l-6 1z"/><circle cx="17" cy="16" r="1.5"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+</defs></svg>
+<canvas id="scene" aria-label="Mondo 3D di Val di Rame. Muoviti con WASD e trascina per guardarti intorno." tabindex="0"></canvas>
+<div id="grain"></div><div id="shade"></div>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 64 58" class="mark" aria-hidden="true">
+      <path d="M8 35A24 24 0 0 1 56 35M2 42 21 22l6 6 10-15 24 29M17 39l13-14m2 8 7-9 7 11M7 43h50M16 48h32m-22 5h12"/>
+      <circle cx="25" cy="15" r="3" fill="currentColor" stroke="none"/>
+    </svg>
+    <div><h1>Val di Rame</h1><p id="place">Il guado</p></div>
+  </div>
+  <nav aria-label="Strumenti">
+    <button id="audio" aria-label="Attiva audio" title="Attiva audio (B)"><svg><use href="#mute"/></svg></button>
+    <button id="carto" aria-label="Mappa della valle" title="Mappa (M)"><svg><use href="#map"/></svg></button>
+    <button id="expand" aria-label="Schermo intero" title="Schermo intero (F)"><svg><use href="#full"/></svg></button>
+    <button id="menu" aria-label="Pausa e comandi" title="Pausa e comandi (Esc)"><svg><use href="#pause"/></svg></button>
+  </nav>
+</header>
+<footer>
+  <div class="keys">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Muoviti</span>
+    <span><kbd>Maiusc</kbd> Corri</span>
+    <button id="swap"><kbd>C</kbd> Cambia personaggio</button>
+    <button id="call"><kbd>E</kbd> Richiama</button>
+  </div>
+  <button id="hour" title="Cambia momento del giorno (H)" aria-label="Cambia momento del giorno"><svg><use href="#sun"/></svg><time>17:27</time></button>
+</footer>
+<div id="pad" aria-label="Leva virtuale"><div></div></div>
+<div class="mobile">
+  <button id="whistleBtn" aria-label="Richiama"><svg><use href="#whistle"/></svg></button>
+  <button id="pawBtn" aria-label="Cambia personaggio"><svg><use href="#paw"/></svg></button>
+</div>
+<output id="message" aria-live="polite"></output>
+<dialog id="panel" aria-labelledby="heading">
+  <div class="sheet">
+    <button id="dismiss" aria-label="Chiudi"><svg><use href="#close"/></svg></button>
+    <small>Val di Rame</small>
+    <h2 id="heading">Pausa</h2>
+    <div id="instructions">
+      <p class="lead">Segui il fiume fino al lago o attraversa il guado con il tuo San Bernardo.</p>
+      <dl>
+        <dt>Cammina e corri</dt><dd>WASD · Maiusc</dd>
+        <dt>Guarda intorno</dt><dd>Trascina · Frecce</dd>
+        <dt>Avvicina o allontana</dt><dd>Rotellina · V</dd>
+        <dt>Cambia personaggio</dt><dd>C</dd>
+        <dt>Attendi · Richiama</dt><dd>Q · E</dd>
+        <dt>Ora del giorno · Accelera</dt><dd>H · T premuto</dd>
+        <dt>Mappa · Audio</dt><dd>M · B</dd>
+        <dt>Schermo intero · Pausa</dt><dd>F · Esc</dd>
+      </dl>
+      <p class="touchGuide">Muovi la leva a sinistra per camminare o correre. Trascina il paesaggio per guardarti intorno. Tocca la zampa per cambiare personaggio e il fischietto per richiamare il compagno.</p>
+      <div class="opts"><button id="wait">Fai aspettare il compagno</button><button id="reset">Torna al guado</button></div>
+    </div>
+    <div id="atlas" hidden>
+      <canvas id="plan" width="640" height="640"></canvas>
+      <p>La freccia indica la tua direzione. Il punto color rame è il compagno.</p>
+    </div>
+    <button id="resume">Riprendi il viaggio</button>
+  </div>
+</dialog>
+<div id="loading"><h2>Val di Rame</h2><p>Si apre la valle…</p></div>
+<script type="module" src="./gioco.js"></script>
+</body></html>

@@ -1,24 +1,46 @@
 # Val di Rame · Il guado
 
-Prototipo in terza persona per Unreal Engine 5.5 e PC Windows. Il viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. La prima area di prova misura 250 × 250 metri.
+Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. Puoi attraversare il guado, seguire il corso d'acqua verso il lago o esplorare il borgo. La prima area misura 250 × 250 metri.
 
-**Stato del progetto** · Test C++ superati su Linux. La compilazione in Unreal e la prova a schermo sono ancora da verificare.
+## Gioca nel browser
 
-Il codice genera lo scenario all'avvio. I volumi colorati servono a verificare dimensioni, movimento, acqua e inquadratura. Il trattamento ad acquerello e gli asset definitivi restano da realizzare.
-
-## Avvio in Windows
-
-Servono Unreal Engine 5.5 e gli strumenti C++ per Unreal di Visual Studio 2022 con Windows SDK. Per scaricare, compilare e avviare il prototipo con Git e PowerShell, esegui
+La [versione web](docs/) è pronta per un server statico. Per provarla con Python su Windows, apri PowerShell ed esegui
 
 ```powershell
 git clone https://github.com/pmasala/ValDiRame.git
 Set-Location ValDiRame
+py -m http.server 8080 --bind 127.0.0.1 --directory docs
+```
+
+Apri [Val di Rame in locale](http://127.0.0.1:8080/). Sul computer usa **WASD** e trascina per guardarti intorno. Sul telefono usa la leva a sinistra e trascina lo scenario con l'altro dito. Tocca l'altoparlante per attivare i suoni.
+
+| Comando web | Azione |
+| --- | --- |
+| Maiusc | Corri |
+| C | Passa dal viandante al San Bernardo |
+| Q / E | Attendi o segui / Richiama |
+| H / T premuto | Cambia ora / Accelera il tempo |
+| V / Rotellina | Cambia distanza della visuale |
+| M / B / F | Mappa / Audio / Schermo intero |
+| Esc / R | Pausa e guida / Riparti dal guado |
+
+La simulazione in C++ è condivisa con il progetto Unreal. Il browser usa un renderer 3D dedicato compilato in WebAssembly. Consulta le [istruzioni di compilazione e distribuzione](Web/README.md) e lo [stato delle verifiche](STATO.md).
+
+## Progetto Unreal Engine 5.5
+
+La compilazione nell'editor e la verifica grafica su PC restano aperte. Le sagome, i materiali e gli effetti della versione Unreal sono provvisori.
+
+### Avvio di Unreal in Windows
+
+Servono Unreal Engine 5.5 e gli strumenti C++ per Unreal di Visual Studio 2022 con Windows SDK. Nella cartella del progetto, da PowerShell esegui
+
+```powershell
 .\Tools\Play.ps1
 ```
 
 Per una cartella diversa da quella predefinita usa `-EngineRoot "D:\Epic Games\UE_5.5"`. L'opzione `-BuildOnly` si ferma dopo la compilazione. In alternativa genera i file per Visual Studio da `ValDiRame.uproject`, compila **Development Editor / Win64**, apri il progetto e premi **Play**. La mappa Entry è vuota fino all'avvio della partita.
 
-## Prova il guado
+### Prova il guado in Unreal
 
 Con la visuale iniziale, procedi in diagonale con **W + A** per raggiungere la parte bassa del fiume. Guardati intorno e osserva le onde ai piedi del viandante e del cane. Prova a lasciare il compagno su una sponda, raggiungi l'altra e richiamalo. Verso l'allargamento del fiume l'acqua diventa abbastanza profonda da far galleggiare i personaggi.
 
