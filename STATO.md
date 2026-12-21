@@ -1,7 +1,37 @@
-# Prima iterazione · Il guado
+# Val di Rame · versione web 0.2
 
-## Versione web giocabile
+L'area del guado resta di 250 × 250 metri. Il browser preferisce WebGL 2 e passa alla rasterizzazione software se necessario. I tasti 1–4 o la pausa ripristinano quattro punti di partenza. La [guida web](Web/README.md) descrive i due percorsi. Tutte le nuove superfici, le geometrie e le pennellate sono procedurali. Il riferimento visivo resta fuori dalla distribuzione.
 
+## Controlli del 21 dicembre 2026
+
+- Rigenerato `docs/ford.wasm` con Zig 0.13.0. Superati i test di `bash Tests/check.sh`, `node Web/check.mjs` e la verifica sintattica dei moduli JavaScript. Il test di 144 posizioni della camera su quattro scenari ha osservato un massimo di 56.811 vertici su 65.536. Per ciascuna veduta il ripristino riproduce gli stessi triangoli dopo spostamento e cambio di ruolo.
+- Nel browser di anteprima senza WebGL 2 sono stati provati comandi da tastiera, accesso alle vedute dal menu, mappa, attivazione audio, pausa e cambio personaggio. Non è stato eseguito un test fisico su telefono o su PC con GPU.
+- Il codice grafico di `gpu.js` e gli shader di `luce.js` sono stati eseguiti separatamente con un adattatore di test per OpenGL ES 3 su Mesa llvmpipe. Ispezionati fotogrammi delle quattro vedute, anche in verticale e in orizzontale. Questo controllo software non copre il driver WebGL del dispositivo.
+- Tre catture a 1280 × 720 mostrano la stessa riva alle 06:27, 17:27 e 22:00. La sequenza di 12 secondi contiene 288 fotogrammi del gioco a passo fisso, con attraversamento guidato da input riproducibili. L'audio stereo è generato con lo stesso modulo Web Audio in un contesto offline, con guadagno di esportazione di 11 dB. La cadenza del video non misura le prestazioni del browser.
+
+| Prova | Evidenza | Controllo aperto |
+| --- | --- | --- |
+| 01 · Riva | Riflessi planari, ombre direzionali, luce nella foschia e quattro viste ispezionate | Stabilità dei bordi in movimento su GPU fisica |
+| 02 · Raffica | Oscillazione delle piante e piegamento al passaggio dei due corpi | Inversione del vento e riparo dietro muri |
+| 03 · Guado | Test di attraversamento, onde e galleggiamento differenziato superati. Video dei due protagonisti dalla riva al prato opposto | Movimenti del nuoto e contatto con il terreno |
+| 04 · Compagno | Scambio, attesa e richiamo superati | Percorso fra ostacoli e passerella |
+| 05 · Fauna | Pesci distribuiti lungo la corrente, uccelli e cervi presenti | Risposte al rumore e ritorno alla calma |
+| 06 · Notte e ascolto | Ciclo e cambio giorno verificati. Controllate le finestre illuminate e la presenza di audio stereo nel video | Ascolto in cuffia e transizioni fra zone |
+| 07 · Mappa | Mappa e salti ripetibili verificati | I due itinerari completi e i rilievi percorribili mancano |
+| 08 · Prestazioni | Misure software sotto riportate | Prova a 1080p su hardware identificato |
+
+## Tempi software
+
+Tre traversate da 240 passi a 30 Hz per risoluzione su Linux, AMD EPYC 9V74, Node 24.24 e WebAssembly con vegetazione inizializzata. Dalla veduta 1, direzione (0,8, −0,6), corsa, camera fissa rispetto al viandante. Sono cronometrati `step` e `frame`, esclusi caricamento, audio e presentazione nel browser. Memoria lineare del modulo di 48.431.104 byte. Nella parte centrale, fra i passi 81 e 160, il p95 a 720p è risultato di 51,0–51,4 ms nelle tre prove.
+
+| Risoluzione | Intervallo delle mediane | Intervallo dei percentili 95 |
+| --- | --- | --- |
+| 960 × 540 | 24,9–25,3 ms | 29,1–30,7 ms |
+| 1280 × 720 | 40,1–41,4 ms | 46,4–49,7 ms |
+
+Nel browser remoto il pannello ha indicato circa 2 fps in modalità software a 961 × 660, con 33 ms medi di lavoro fra inizio e fine dell'aggiornamento. Questa misura dipende anche dalla cadenza dei callback del browser. Il rendering software ora adatta la risoluzione al tempo di lavoro effettivo. Il prossimo controllo consiste nel ripetere la traversata in un browser con WebGL 2 attivo, confrontando tempi, ombre, riflessi e fluidità con la modalità software. Poi viene la navigazione del compagno fra case e alberi.
+
+## Storico della versione web 0.1
 Il guado, la radura, il bosco, un primo borgo e il lago sono esplorabili nella [build web](docs/). I due protagonisti condividono la simulazione C++ con Unreal. Il rendering, gli animali, la vegetazione dipinta, i controlli touch, la mappa e i suoni sintetizzati nel browser appartengono alla versione web.
 
 | Verifica | Esito |

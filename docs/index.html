@@ -23,6 +23,7 @@
   <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
 </defs></svg>
 <canvas id="scene" aria-label="Mondo 3D di Val di Rame. Muoviti con WASD e trascina per guardarti intorno." tabindex="0"></canvas>
+<canvas id="gpu" aria-hidden="true" hidden></canvas>
 <div id="grain"></div><div id="shade"></div>
 <header>
   <div class="brand">
@@ -61,6 +62,7 @@
     <h2 id="heading">Pausa</h2>
     <div id="instructions">
       <p class="lead">Segui il fiume fino al lago o attraversa il guado con il tuo San Bernardo.</p>
+      <div id="viste" role="group" aria-label="Riparti da una veduta"></div>
       <dl>
         <dt>Cammina e corri</dt><dd>WASD · Maiusc</dd>
         <dt>Guarda intorno</dt><dd>Trascina · Frecce</dd>
@@ -72,6 +74,7 @@
         <dt>Schermo intero · Pausa</dt><dd>F · Esc</dd>
       </dl>
       <p class="touchGuide">Muovi la leva a sinistra per camminare o correre. Trascina il paesaggio per guardarti intorno. Tocca la zampa per cambiare personaggio e il fischietto per richiamare il compagno.</p>
+      <div class="engine"><span id="renderer"></span><span id="performance"></span></div>
       <div class="opts"><button id="wait">Fai aspettare il compagno</button><button id="reset">Torna al guado</button></div>
     </div>
     <div id="atlas" hidden>

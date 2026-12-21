@@ -67,3 +67,10 @@ dd{text-align:right;margin:0;color:var(--amber)}
 @media(max-width:350px){#expand{display:none}}
 
 @media (max-height:520px){.sheet{padding:18px 26px}dialog{overscroll-behavior:contain}.sheet h2{font-size:1.55rem;margin:4px auto 10px}.sheet p{font-size:.875rem;line-height:1.35;margin:5px auto}#resume{margin-top:12px;padding:9px 0}.opts{margin-top:12px}#pad{width:98px;height:98px}#atlas p{display:none}}
+#gpu{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#viste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:16px 0}
+#viste button{display:flex;align-items:center;text-align:left;gap:7px;line-height:1.26;min-height:44px;background:#ffe5a50a;border:1px solid #ffe6ae40;border-radius:8px;font-size:.84rem;padding:6px 9px}
+#viste button:hover,#viste button:focus-visible{color:var(--amber);background:#ffe5a51c}
+#viste kbd{color:var(--amber);background:transparent;box-shadow:none;padding:0 2px}
+.engine{display:flex;justify-content:space-between;font-size:.78rem;color:#dbd4bf;margin-top:14px;font-variant-numeric:tabular-nums}
+@media(max-width:420px){#viste button{font-size:.78rem;padding:5px}}

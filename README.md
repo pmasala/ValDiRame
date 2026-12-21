@@ -2,7 +2,7 @@
 
 Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. Puoi attraversare il guado, seguire il corso d'acqua verso il lago o esplorare il borgo. La prima area misura 250 × 250 metri.
 
-## Gioca nel browser
+## Gioca nel browser · versione 0.2
 
 La [versione web](docs/) è pronta per un server statico. Per provarla con Python su Windows, apri PowerShell ed esegui
 
@@ -16,6 +16,7 @@ Apri [Val di Rame in locale](http://127.0.0.1:8080/). Sul computer usa **WASD** 
 
 | Comando web | Azione |
 | --- | --- |
+| 1 / 2 / 3 / 4 | Riva al tramonto / Bosco / Guado / Borgo di notte |
 | Maiusc | Corri |
 | C | Passa dal viandante al San Bernardo |
 | Q / E | Attendi o segui / Richiama |
@@ -24,7 +25,7 @@ Apri [Val di Rame in locale](http://127.0.0.1:8080/). Sul computer usa **WASD** 
 | M / B / F | Mappa / Audio / Schermo intero |
 | Esc / R | Pausa e guida / Riparti dal guado |
 
-La simulazione in C++ è condivisa con il progetto Unreal. Il browser usa un renderer 3D dedicato compilato in WebAssembly. Consulta le [istruzioni di compilazione e distribuzione](Web/README.md) e lo [stato delle verifiche](STATO.md).
+La simulazione in C++ è condivisa con il progetto Unreal. Il browser sceglie WebGL 2 per ombre, riflessi e luce nella foschia. Se manca il supporto grafico, il gioco continua con il renderer software in WebAssembly. In pausa puoi controllare la modalità attiva e ripartire da una delle quattro vedute. Ogni veduta ripristina anche il compagno e l'orario. Consulta le [istruzioni di compilazione e distribuzione](Web/README.md) e lo [stato delle verifiche](STATO.md).
 
 ## Progetto Unreal Engine 5.5
 

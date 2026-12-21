@@ -15,10 +15,12 @@ uint8_t clouds[256][512];
 struct Land {V p; Color col; S s;};
 Land land[251][251];
 struct Plant {V p; float h,w,g; int kind;};
-Plant wood[860],patch[5300]; int trees=0,tufts=0;
-constexpr int Segments=180;
+Plant wood[860],patch[7900]; int trees=0,tufts=0;
+static_assert(sizeof(Land)==36 && sizeof(Plant)==28);
+constexpr int Segments=360;
 V ridge[4][Segments][4];
 void prepare(){
+    trees=tufts=0;
     seed=4067;
     for(int y=0;y<256;y++)for(int x=0;x<512;x++){
         float f=0,amp=.55f;
@@ -41,13 +43,24 @@ void prepare(){
         if(fabsf(y-(22+2*sinf(x*.16f)))<1.25f&&x>3&&x<70)c=mix(c,0xc8a16b,.65f);
         land[i][j]={p,c*(.94f+rnd()*.12f),{}};
     }
+    const auto plantSeed=seed;
     for(int layer=0;layer<4;layer++){
         float r=390-76*layer;
         for(int i=0;i<Segments;i++){
             float a=TwoPi*i/Segments;
             float peak=.42f+.18f*sinf(9*a+layer*7)+.18f*cosf(5*a+layer*2)+.18f*sinf(16*a)+.11f*rnd();
             float gap=.26f+.74f*smooth(fabsf(sinf((a+.076f)*.5f))/.112f);
-            float h=r*(peak*.49f+.064f)*gap*(1-.17f*layer);
+            float h=r*(peak*.43f+.056f)*gap*(1-.17f*layer);
+            // Glacial spires frame a low notch slightly west of the setting sun.
+            float theta=atan2f(sinf(a),cosf(a));
+            auto spire=[&](float axis,float span){
+                return powf(sat(1.f-abs(theta-axis)/span),.60f);
+            };
+            if(layer==1){
+                h+=r*(.086f*spire(-.32f,.136f)+.115f*spire(-.44f,.039f)
+                    +.174f*spire(.106f,.092f)+.134f*spire(.003f,.048f));
+            }
+            if(layer==2)h+=r*.145f*spire(.38f,.25f);
             if(layer==3)h*=.48f;
             for(int j=0;j<4;++j){
                 float radius=r-(3-j)*(r*.073f)*(1.12f+.21f*rnd());
@@ -56,6 +69,10 @@ void prepare(){
             }
         }
     }
+    // Keep established collision positions independently of ridge geometry.
+    seed=plantSeed;
+    constexpr int legacyRidgeDraws=4*180*13;
+    for(int k=0;k<legacyRidgeDraws;k++)rnd();
     auto trunk=[](float x,float y,float h,int kind,float g){
         wood[trees++]={at(x,y),h,kind==3?.47f:1.04f,g,kind};
     };
@@ -85,6 +102,12 @@ void prepare(){
         float h=bush ?.63f+rnd()*1.32f:.16f+rnd()*.36f;
         patch[tufts++]={at(x,y),h,bush?1.77f:2.9f,.8f+.38f*rnd(),bush?4+int(rnd()*2):6+int(rnd()*4)};
     }
+    // Smaller wild grass at the edge of the wood, shared by both renderers.
+    for(int i=0;i<3200&&tufts<7900;i++){
+        float x=-35+(rnd()-.5f)*61,y=-45+(rnd()-.5f)*50;
+        if(edge(x,y)<.4f)continue;
+        patch[tufts++]={at(x,y),.16f+.33f*rnd(),2.6f,.68f+.29f*rnd(),6+int(3.13f*rnd())};
+    }
 }
 void atmosphere(){
     float phase=(clockHour-6)*TwoPi/24;
@@ -100,6 +123,7 @@ void atmosphere(){
     zenith=mix(zenith,0x696b92,gold);
     sun={-cosf(phase)*.997f,cosf(phase)*.105f,abs(elevation)*.68f};
     disc=cam.project(cam.pos+sun*100);
+    if(gpu)return;
     float angular=atan2f(cam.forward.y,cam.forward.x);
     for(int y=0;y<height;y++){
         float u=(cam.horizon-y)/cam.focal;
@@ -118,7 +142,7 @@ void atmosphere(){
             float halo=disc.q>0 ? 1.f/(1+dist*24) : 0;
             int cx=int(xShift+(x-width*.5f)*(240/cam.focal))&511;
             float cloud=clouds[cy][cx]*(1/255.f)*envelope*sat(min(cx,511-cx)/32.f);
-            Color c=mix(base,mix(0x303454,0xffdfae,day),smooth((cloud-.49f)*3.9f)*v*.59f);
+            Color c=mix(base,mix(0x303454,0xffdfae,day),smooth((cloud-.46f)*4.8f)*(.18f+.53f*v));
             c=c+Color(56,45,19)*(halo*day)+Color(24,16,11)*(halo*halo);
             if(disc.q>0 && dist<.00049f)c=mix(0xe4eff7,0xfff6cf,day);
             if(day<.72f && noise(x+int(angular*cam.focal),y-int(cam.horizon))>.99952f)
@@ -183,17 +207,32 @@ void paintGround(S a,S b,S c,Color ca,Color cb,Color cc){
 }
 void terrain(){
     for(auto& row:land)for(auto& cell:row)cell.s=cam.project(cell.p);
+    // Project the tree crowns onto the software terrain as the sun moves.
+    static float shadeMap[251][251];
+    memset(shadeMap,0,sizeof(shadeMap));
+    for(int k=0;k<trees;k++){
+        auto& b=wood[k];
+        if(dot(b.p-cam.pos,b.p-cam.pos)>4900)continue;
+        float offset=b.h*.54f/max(.32f,sun.z);
+        float x=b.p.x-sun.x*offset+125,y=b.p.y-sun.y*offset+125;
+        float r=1+b.w*b.h*.32f;
+        for(int i=max(0,int(x-r));i<=min(250,int(x+r));i++)
+            for(int j=max(0,int(y-r));j<=min(250,int(y+r));j++){
+                float f=1-(sq(i-x)+sq(j-y))/sq(r);
+                shadeMap[i][j]=max(shadeMap[i][j],sat(f*1.6f)*day*(.34f+.16f*noise(i,j)));
+            }
+    }
     for(int i=0;i<250;i++)for(int j=0;j<250;j++){
         auto& a=land[i][j];auto& b=land[i+1][j];
         auto& c=land[i+1][j+1];auto& d=land[i][j+1];
         if(a.s.q<0 || (a.s.q<.06f && (a.s.x<-.2f*width || a.s.x>1.2f*width)))continue;
         if(a.s.y>height && b.s.y>height && c.s.y>height && d.s.y>height)continue;
-        Color col=lit(a.col,1/a.s.q);
+        Color col=lit(a.col*(1-shadeMap[i][j]),1/a.s.q);
         if(a.s.q>.042f){
             float d0=1/a.s.q;
             auto shade=[&](Land& pos){
                 float v=sat((24-d0)*.20f);
-                return mix(col,lit(pos.col,d0),v);
+                return mix(col,lit(pos.col*(1-shadeMap[int(pos.p.x)+125][int(pos.p.y)+125]),d0),v);
             };
             Color B=shade(b),C=shade(c),D=shade(d);
             paintGround(a.s,b.s,c.s,col,B,C);

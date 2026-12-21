@@ -11,6 +11,7 @@ struct Rig {
     void ball(Color pigment,V centre,V radius,float lean=0,int sides=10)const{
         V middle=pos(centre.x,centre.y,centre.z);
         S ring[16],last[16];
+        V shell[16],prior[16];
         const float u=sinf(lean),v=cosf(lean);
         const V axis=F*v+V{0,0,-u},top=F*u+V{0,0,v};
         const Color base=lit(pigment,distance);
@@ -19,7 +20,8 @@ struct Rig {
             for(int i=0;i<sides;i++){
                 float a=i*TwoPi/sides;
                 V h=axis*(radius.x*r*cosf(a))+L*(radius.y*r*sinf(a))+top*(radius.z*dz);
-                ring[i]=cam.project(middle+h);
+                if(gpu)shell[i]=middle+h;
+                else ring[i]=cam.project(middle+h);
             }
             if(j)for(int i=0;i<sides;i++){
                 int k=(i+1)%sides;
@@ -27,14 +29,20 @@ struct Rig {
                 V n=axis*(r*cosf(a))+L*(r*sinf(a))+top*dz;
                 float edgeLight=sat(dot(n,sun))*.52f;
                 Color c=base*(.73f+.22f*dz+edgeLight)+Color(255,155,60)*(sq(edgeLight)*gold*.75f);
+                if(gpu){
+                    record(prior[i],prior[k],shell[k],c);
+                    record(prior[i],shell[k],shell[i],c);
+                    continue;
+                }
                 Pixel pix=c.pack();
                 triangle(last[i],last[k],ring[k],pix);triangle(last[i],ring[k],ring[i],pix);
             }
-            copy(ring,ring+sides,last);
+            if(gpu)copy(shell,shell+sides,prior);
+            else copy(ring,ring+sides,last);
         }
     }
     void shadow(float r,float ry)const{
-        if(anchor.z<0)return;
+        if(gpu||anchor.z<0)return;
         for(int i=0;i<15;++i){
             auto pt=[&](int k){
                 float a=k*TwoPi/15;
@@ -167,10 +175,24 @@ void village(){
                 quad(face(2.31f*q,high-.46f),face(2.51f*q,high-.46f),face(0,high+2.32f),face(0,high+2.12f),timber);
                 quad(face(.87f*q,high+1),face(1.02f*q,high+.9f),face(.12f*q,high),face(0,high),timber);
             }
-            Color light=mix(0xffc457,0x563f34,day);
+            Color light=mix(0xffd184,0x563f34,day);
             for(float q:{-1.18f,1.18f}){
                 quad(a(q-.38f,2.02f*s,1),a(q+.38f,2.02f*s,1),a(q+.38f,2.02f*s,1.98f),a(q-.38f,2.02f*s,1.98f),light);
                 quad(a(2.32f*s,q-.33f,1),a(2.32f*s,q+.33f,1),a(2.32f*s,q+.33f,1.94f),a(2.32f*s,q-.33f,1.94f),light);
+                // Glazed panes divided by narrow oak mullions.
+                auto glass=[&](float x,float z){return a(x,2.045f*s,z);};
+                quad(glass(q-.39f,1.52f),glass(q+.39f,1.52f),glass(q+.39f,1.58f),glass(q-.39f,1.58f),timber);
+                quad(glass(q-.03f,1),glass(q+.03f,1),glass(q+.03f,2),glass(q-.03f,2),timber);
+                quad(face(q-.34f,1.52f),face(q+.34f,1.52f),face(q+.34f,1.58f),face(q-.34f,1.58f),timber);
+                quad(face(q-.03f,1),face(q+.03f,1),face(q+.03f,1.94f),face(q-.03f,1.94f),timber);
+            }
+            // Stone chimney with a projecting cap.
+            for(int j=0;j<2;j++){
+                float r=j?.37f:.29f,top=high+(j?2.82f:2.61f),bottom=high+(j?2.61f:.5f);
+                float x=-1.24f,y=.95f;
+                Color stone=lit(j?0x513531:0x90614b,h.distance);
+                quad(a(x-r,y+s*r,bottom),a(x+r,y+s*r,bottom),a(x+r,y+s*r,top),a(x-r,y+s*r,top),stone);
+                quad(a(x+s*r,y-r,bottom),a(x+s*r,y+r,bottom),a(x+s*r,y+r,top),a(x+s*r,y-r,top),stone*.8f);
             }
             quad(a(-.42f,2.02f*s,-.6f),a(.42f,2.02f*s,-.6f),a(.42f,2.02f*s,2.2f),a(-.42f,2.02f*s,2.2f),lit(0x553322));
         }

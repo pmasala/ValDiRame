@@ -100,8 +100,22 @@ inline void triangle(S a,S b,S c,Pixel col) {
     };
     half(a,b);half(b,c);
 }
-void tri(V a,V b,V c,Color color){triangle(cam.project(a),cam.project(b),cam.project(c),color.pack());}
+// A shared stream of world-space triangles for the WebGL renderer.
+// Position and pigment are six consecutive floats per vertex.
+struct Vertex { V p; Color col; };
+static_assert(sizeof(Vertex)==24);
+Vertex mesh[65536];
+int vertices=0, mountainEnd=0;
+bool gpu=false,overflow=false;
+void record(V a,V b,V c,Color col){
+    if(vertices+3>int(size(mesh))){ overflow=true;return; }
+    mesh[vertices++]={a,col};mesh[vertices++]={b,col};mesh[vertices++]={c,col};
+}
+void tri(V a,V b,V c,Color color){
+    if(gpu){ record(a,b,c,color);return; }
+    triangle(cam.project(a),cam.project(b),cam.project(c),color.pack());}
 void quad(V a,V b,V c,V d,Color color){
+    if(gpu){ record(a,b,c,color);record(a,c,d,color);return; }
     S A=cam.project(a),B=cam.project(b),C=cam.project(c),D=cam.project(d);
     triangle(A,B,C,color.pack());triangle(A,C,D,color.pack());
 }

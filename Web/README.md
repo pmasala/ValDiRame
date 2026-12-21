@@ -6,12 +6,27 @@ I file in [docs](../docs/) costituiscono l'intero gioco web. Sono autosufficient
 
 Servi la cartella `docs` su HTTP o HTTPS. Per una prova locale su Windows, dalla radice del progetto usa `py -m http.server 8080 --bind 127.0.0.1 --directory docs`. Su Linux e macOS sostituisci `py` con `python3`. Apri [la pagina locale](http://127.0.0.1:8080/). Aprendo il file HTML con un doppio clic, il browser potrebbe bloccare il caricamento del modulo WebAssembly.
 
+## Quattro vedute ripetibili
+
+Apri la pausa o usa i tasti numerici della fila superiore. La destinazione riavvia la simulazione, compresi ruolo, attesa, tempo, onde e direzione della camera. Puoi muoverti subito dopo il salto.
+
+| Tasto | Vista | Ora iniziale | Cosa osservare |
+| --- | --- | --- | --- |
+| 1 | Riva al tramonto | 17:27 | Luce nella gola, riflesso del sole e ombre lunghe |
+| 2 | Bosco | 08:39 | Sottobosco, profondità e luce fra i rami |
+| 3 | Guado | 15:48 | Onde attorno ai due corpi e riflessi in movimento |
+| 4 | Borgo di notte | 21:24 | Finestre, strada e silhouette |
+
+Il parametro `?vista=3` apre direttamente il guado. Per confrontare il percorso software usa `?vista=3&renderer=cpu`. In pausa leggi la modalità, la risoluzione interna e gli fps stimati dopo il primo intervallo di misura. La risoluzione varia in funzione dei tempi dei fotogrammi. La velocità di rendering non modifica il periodo nominale del giorno, pari a un'ora reale.
+
 ## Struttura
 
 - [ford.cpp](ford.cpp) usa direttamente [Ford.h](../Source/ValDiRame/Private/Ford.h) per il movimento dei due protagonisti, le onde generate dai passi, la quota dell'acqua e l'orologio. I vincoli per tronchi e case del mondo web si applicano al personaggio controllato.
 - [Raster.h](Raster.h) proietta le coordinate in metri sul piano immagine e verifica la visibilità di ogni pixel con un buffer di profondità. [Landscape.h](Landscape.h), [Actors.h](Actors.h) e [View.h](View.h) costruiscono il paesaggio e gli attori, calcolano luce e acqua e seguono il personaggio selezionato.
 - [botany.js](../docs/botany.js) genera localmente le pennellate degli alberi e dei prati. [gioco.js](../docs/gioco.js) gestisce comandi, tempo, qualità adattiva, interfaccia e aggiornamento della tela HTML. [suoni.js](../docs/suoni.js) sintetizza l'ambiente in Web Audio dopo l'attivazione esplicita.
-- Il renderer software lavora sulla CPU e produce un buffer RGBA. Non richiede WebGL, un server con GPU o una copia di Unreal Engine. I due renderer hanno geometrie e materiali diversi.
+- [gpu.js](../docs/gpu.js) legge la griglia e la vegetazione una volta. Per ogni fotogramma WebAssembly aggiorna le pose e i triangoli mobili, i colori, la camera e la luce. Le funzioni `gpuFrame` e `frame` seguono la stessa simulazione. Il massimo di 65.536 vertici riguarda lo stream dinamico, separato da terreno e piante.
+- [luce.js](../docs/luce.js) contiene gli shader GLSL ES 3.00. La scena usa una mappa delle ombre da 1536 × 1536, una vista specchiata a metà risoluzione per asse, l'acqua con increspature e un passaggio finale per la grana e la luce nella foschia. La vegetazione combina tronchi geometrici, piani incrociati e pennellate istanziate. Le chiome e l'erba usano texture procedurali con trasparenza.
+- In assenza di WebGL 2, se il contesto si perde o se la compilazione dei programmi fallisce, il renderer software scrive un buffer RGBA. Conserva movimento, vento, orologio, suoni e le quattro vedute con ombre e riflessi semplificati. Ricaricando la pagina si ritenta WebGL 2. La versione web è indipendente dall'installazione di Unreal.
 
 ## Compilazione e verifiche
 
@@ -23,7 +38,7 @@ node Web/check.mjs
 bash Tests/check.sh
 ```
 
-Per indicare un'altra posizione dell'eseguibile usa `ZIG=/percorso/zig bash Web/build.sh`. Il primo comando rigenera `docs/ford.wasm` per wasm32-wasi in modalità reactor, con zero importazioni esterne. Includi il modulo aggiornato insieme alle modifiche C++. Il test Node verifica simulazione, fotogrammi e dimensioni. La prova in browser serve anche per texture, comandi, controlli touch e audio.
+Per indicare un'altra posizione dell'eseguibile usa `ZIG=/percorso/zig bash Web/build.sh`. Il primo comando rigenera `docs/ford.wasm` per wasm32-wasi in modalità reactor, con zero importazioni esterne. Includi il modulo aggiornato insieme alle modifiche C++. Con Node 24, il test verifica simulazione, fotogrammi, dimensioni, dati delle istanze e ripetibilità dei triangoli dopo un cambio di ruolo. Non compila gli shader. Per validare WebGL 2 su un PC, controlla il nome del renderer in pausa, percorri le quattro viste, ripeti il guado con C e verifica le transizioni fra le ore con H. Ripeti con `?renderer=cpu`. La prova in browser serve anche per texture, comandi, controlli touch e audio.
 
 ## Distribuzione
 

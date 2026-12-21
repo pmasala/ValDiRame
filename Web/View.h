@@ -10,7 +10,7 @@ void water(const rame::Ford& world){
         float d=1.f/q;
         float ripple=sinf(1.47f*d-t*2.7f)+.6f*cosf(5.47f*d+t*2.36f)+.21f*sinf(d*15+t*2);
         float spec=sat(1.f-abs(ripple)*.7f);
-        int ry=clamp(int(2*cam.horizon-y+ripple*4),0,max(0,first-1));
+        int ry=clamp(int(2*cam.horizon-y+ripple*5),0,height-1);
         for(int x=0;x<width;x++){
             int i=y*width+x;
             if(q<=depth[i])continue;
@@ -21,10 +21,11 @@ void water(const rame::Ford& world){
             float grain=noise((x+int(t*4))>>4,y);
             float wave=ripple+.63f*(grain-.5f);
             int rx=clamp(x+int(5*wave),0,width-1);
-            Color reflection=unpack(pixels[ry*width+rx]);
+            int row=clamp(ry+int((grain-.5f)*9),0,height-1);
+            Color reflection=unpack(pixels[row*width+rx]);
             float dist=abs(x-disc.x+wave*width*.041f)/width;
             float zenith=disc.q>0 ? sat(1-dist*5.9f):0;
-            Color c=mix(blue,reflection,.28f+.24f*sat(d*.04f)+.044f*wave);
+            Color c=mix(blue,reflection,.37f+.28f*sat(d*.04f)+.044f*wave);
             if(depth[i]>0)c=mix(c,unpack(pixels[i]),.35f*sat(1-abs(q/depth[i]-1)*4));
             c=mix(c,0xec8862,zenith*zenith*gold*.63f);
             if(disc.q>0 && dist<.016f+.023f*(spec+.4f*grain))c=mix(c,0xffdb89,(.39f+.55f*spec)*gold);
@@ -33,18 +34,28 @@ void water(const rame::Ford& world){
             pixels[i]=c.pack();depth[i]=q;
         }
     }
+}
+void fish(const rame::Ford& world){
     for(int k=0;k<23;++k){
-        float x=-7.f+k*1.63f+2*sinf(t*.61f+k*.04f);
-        float y=float(rame::river(x))+2.37f*sinf(k*13.f+t*.2f);
+        // A loose shoal follows the bends of the stream. Each fish reacts
+        // locally, turns with the current and sweeps its tail independently.
+        float phase=noise(k,6)*TwoPi,beat=t*(.44f+.35f*noise(k,1))+phase;
+        float x=-7.f+40*noise(k,2)+2.4f*sinf(beat);
+        float lateral=2.85f*sinf(phase*3.1f+t*.32f);
+        float y=float(rame::river(x))+lateral;
         for(auto& actor:world.bodies){
             float d=hypotf(actor.xy.x-x,actor.xy.y-y);
-            y+=(actor.xy.y>y?-1:1)*1.8f*sat(1-d/3);
+            y+=(actor.xy.y>y?-1:1)*1.6f*sat(1-d/3);
         }
-        V p{x,y,.018f};
-        float dir=cosf(t*.61f+k*.04f)>0?1:-1;
-        tri(p+V{.17f*dir,0,0},p+V{-.17f*dir,.054f,0},p+V{-.14f*dir,-.054f,0},lit(0x32484b));
-        tri(p+V{-.07f*dir,0,0},p+V{-.24f*dir,.064f,0},p+V{-.24f*dir,-.064f,0},lit(0x385058));
+        float dir=atan2f(.51f*cosf(phase*3.1f+t*.32f)+.23f*cosf(beat),cosf(beat));
+        Rig body({x,y,.013f},dir);
+        auto point=[&](float a,float b){return body.pos(a,b,0);};
+        float tail=.055f*sinf(phase+9*t);
+        Color scale=lit(mix(0x27434a,0x457174,noise(k,7)));
+        quad(point(.19f,0),point(.035f,.055f),point(-.142f,tail*.31f),point(.035f,-.055f),scale);
+        tri(point(-.105f,tail*.24f),point(-.212f,tail+.046f),point(-.212f,tail-.046f),scale*.88f);
     }
+    if(gpu)return;
     for(auto& ring:world.ripples)if(ring.age<1){
         float r=.12f+1.22f*ring.age;
         auto atRadius=[&](int i,float w){float a=TwoPi*i/36;return V{float(ring.xy.x)+w*cosf(a),float(ring.xy.y)+w*sinf(a),.024f};};
@@ -52,6 +63,33 @@ void water(const rame::Ford& world){
             float big=r+.056f*(1.f-ring.age);
             if((i%8)==0)continue;
             quad(atRadius(i,r),atRadius(i,big),atRadius(i+1,big),atRadius(i+1,r),lit(mix(0xffefd0,0x95afb2,ring.age)));
+        }
+    }
+}
+// Soft lamps for the fallback path. The depth test keeps their glow off
+// foreground objects and the projected radius follows each actual window.
+void lamplight(){
+    if(day>.96f)return;
+    for(int k=0;k<8;k++){
+        V h=cottage(k);
+        if(dot(h-cam.pos,cam.forward)<1.f)continue;
+        auto glow=[&](V at){
+            S s=cam.project(at);
+            if(s.q<=0||s.q>.65f)return;
+            float radius=min(145.f,s.q*cam.focal*1.52f);
+            if(radius<1||s.x<-radius||s.x>width+radius||s.y<-radius||s.y>height+radius)return;
+            int x0=max(0,int(s.x-radius)),x1=min(width,int(s.x+radius)+1);
+            int y0=max(0,int(s.y-radius)),y1=min(height,int(s.y+radius)+1);
+            for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){
+                int i=y*width+x;
+                if(depth[i]>s.q*(1+1.4f*s.q))continue;
+                float f=1-(sq(x-s.x)+sq(y-s.y))/sq(radius);
+                if(f>0)pixels[i]=(unpack(pixels[i])+Color(85,39,12)*(sq(f)*(1-day))).pack();
+            }
+        };
+        for(float sign:{-1.f,1.f})for(float v:{-1.18f,1.18f}){
+            if((cam.pos.x-h.x)*sign>2.31f)glow(h+V{sign*2.35f,v,1.5f});
+            if((cam.pos.y-h.y)*sign>2.01f)glow(h+V{v,sign*2.05f,1.5f});
         }
     }
 }
@@ -71,8 +109,13 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
     eye.z=max(eye.z,max(.55f,ground(eye.x,eye.y)+.65f));
     float focal=max(w*.724f,h*.99f);
     cam.setup(w,h,eye,yaw,pitch,focal);
-    memset(depth,0,width*height*sizeof(float));
-    atmosphere();mountains();terrain();village();forest(sim);water(sim);wildlife(sim);
+    if(!gpu)memset(depth,0,width*height*sizeof(float));
+    atmosphere();mountains();
+    mountainEnd=vertices;
+    if(!gpu)terrain();
+    village();
+    if(!gpu){forest(sim);water(sim);}
+    fish(sim);wildlife(sim);
     for(int i=0;i<2;++i){
         auto& body=sim.bodies[i];
         float v=sat((float(body.stride)-lastStride[i])/max(.001f,dt*7));
@@ -84,14 +127,20 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
         if(i==0)traveller(r,body.stride,moveAmount[i],sim.swimming(i));
         else bernard(r,body.stride,moveAmount[i]);
     }
+    if(!gpu)lamplight();
     firstFrame=false;
     for(int k=0;k<260;k++){
         float x=noise(k,9)*53-24+sinf(t*.32f+k),y=noise(k,5)*48-23+t*.16f;
         y-=48*floorf((y+23)/48);
-        S p=cam.project({x,y,1.3f+noise(k,17)*4+.41f*sinf(t*1.1f+k)});
+        V pos{x,y,1.3f+noise(k,17)*4+.41f*sinf(t*1.1f+k)};
+        S p=cam.project(pos);
         if(p.q>0 && p.q<.4f){
             float size=(.78f+sat(14*p.q))*(.7f+.25f*cosf(k*17+t*1.7f));
-            speck(p,size,Color(0xffde8a).pack());
+            if(gpu){
+                float extent=size/(cam.focal*p.q);
+                V r=cam.right*extent,u=cam.up*(extent*.85f);
+                quad(pos-r,pos+u,pos+r,pos-u,Color(0xffde8a)*(.68f+.28f*cosf(k*17+t*1.7f)));
+            }else speck(p,size,Color(0xffde8a).pack());
         }
     }
 }
@@ -106,4 +155,59 @@ API(frame) unsigned char* frame(int w,int h,float yaw,float pitch,float distance
     if(w<1||h<1||w>2048||h>2048||w*h>valley::MaxPixels)return nullptr;
     valley::render(world,w,h,yaw,pitch,distance,dt);
     return reinterpret_cast<unsigned char*>(valley::pixels);
+}
+
+// All pointers are byte offsets into the reactor's fixed linear memory.
+API(groundBuffer) valley::Land* groundBuffer(){return &valley::land[0][0];}
+API(plants) valley::Plant* plants(int low){return low?valley::patch:valley::wood;}
+API(plantCount) int plantCount(int low){return low?valley::tufts:valley::trees;}
+API(triangles) valley::Vertex* triangles(){return valley::mesh;}
+API(ridgeCount) int ridgeCount(){return valley::mountainEnd;}
+API(sceneData) float* sceneData(){
+    using namespace valley;
+    const auto& c=cam;
+    static float data[24];
+    V values[]={c.pos,c.forward,c.right,c.up,sun,{day,gold,t},
+                {tint.r,tint.g,tint.b},{haze.r/255,haze.g/255,haze.b/255}};
+    memcpy(data,values,sizeof(values));
+    return data;
+}
+API(gpuFrame) int gpuFrame(int w,int h,float yaw,float pitch,float distance,float dt){
+    using namespace valley;
+    if(w<1||h<1||w>4096||h>4096)return 0;
+    vertices=0;overflow=false;gpu=true;
+    render(world,w,h,yaw,pitch,distance,dt);
+    gpu=false;
+    return overflow?0:vertices;
+}
+API(preset) void preset(int view){
+    world=rame::Ford{};
+    switch(view){
+        case 1:
+            world.bodies[1].yaw=-.46;
+            break;
+        case 2:
+            world.bodies[0]={{-34,-44},.04};
+            world.bodies[1]={{-33.5,-42.6},-.21};
+            world.hour=8.65;
+            break;
+        case 3:
+            world.bodies[0]={{0,.4},-.64};
+            world.bodies[1]={{1.3,1.15},-.7};
+            world.ripples[0]={world.bodies[0].xy,.35};
+            world.ripples[1]={world.bodies[1].xy,.18};
+            world.nextRing=2;
+            world.hour=15.8;
+            break;
+        case 4:
+            world.bodies[0]={{30.5,21},.08};
+            world.bodies[1]={{31,22.4},.25};
+            world.hour=21.4;
+            break;
+    }
+    valley::firstFrame=true;
+    for(int i=0;i<2;++i){
+        valley::heading[i]=world.bodies[i].yaw;
+        valley::moveAmount[i]=valley::lastStride[i]=0;
+    }
 }

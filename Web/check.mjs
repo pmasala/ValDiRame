@@ -56,3 +56,62 @@ assert.equal(w.frame(0,390,0,0,4,.016),0);
 assert.equal(w.frame(2048,2048,0,0,4,.016),0);
 for(let j=0;j<32;j++)assert.ok(w.frame(400,224,j*.4,-.64+j*.022,4.7+(j%8),.05));
 console.log('PASS viewport bounds and camera orbit');
+
+// Validate the scene the WebGL renderer consumes without requiring a GPU.
+// No graphics API is mocked here. Shader and interaction tests are separate.
+const {views}=await import('../docs/viste.js');
+assert.equal(views.length,4);
+const memory=w.memory.buffer;
+const floats=(ptr,length)=>new Float32Array(memory,ptr,length);
+const ground=floats(w.groundBuffer(),251*251*9);
+for(let i=0;i<251*251;i+=47){
+  const [x,y,z]=ground.subarray(9*i,9*i+3);
+  assert.equal(x,Math.floor(i/251)-125);
+  assert.equal(y,i%251-125);
+  assert.ok(Math.abs(w.height(x,y)-z)<.00001);
+}
+for(const layer of [0,1]){
+  const n=w.plantCount(layer),p=w.plants(layer);
+  assert.ok(n>(layer?5000:500));
+  const plants=floats(p,n*7),packed=new Int32Array(memory,p,n*7);
+  for(let i=0;i<7*n;i+=7){
+    const [x,y,z,h]=plants.subarray(i,i+4);
+    assert.ok(Math.abs(w.height(x,y)-z)<.00001&&h>0);
+    assert.ok(packed[i+6]>=(layer?4:0)&&packed[i+6]<(layer?10:4));
+  }
+}
+assert.equal(w.texture(9)-w.texture(0),9*512*512*4);
+assert.equal(w.gpuFrame(0,512,0,0,7,0),0);
+console.log('PASS geometry, plant strides, texture array and WebGL size guards');
+let peak=0;
+for(const [i,[yaw,pitch,distance,name]] of views.entries()){
+  const args=[800,450,yaw,pitch,distance,0];
+  const snapshot=()=>{
+    w.preset(i+1);
+    const n=w.gpuFrame(...args);
+    assert.ok(n>0&&n<=65536&&n%3===0);
+    assert.ok(w.ridgeCount()>0&&w.ridgeCount()<n&&w.ridgeCount()%3===0);
+    assert.equal(read(2),0);assert.equal(read(0),0);
+    assert.equal(read(1),[17.45,8.65,15.8,21.4][i]);
+    assert.equal(read(6)<0,i===2);assert.equal(read(12)<0,i===2);
+    const stream=floats(w.triangles(),n*6);
+    assert.ok(stream.every(Number.isFinite));
+    const camera=floats(w.sceneData(),24).slice();
+    assert.ok(camera.every(Number.isFinite));
+    const sample=stream.slice();
+    assert.ok(w.frame(...args));
+    assert.deepEqual(floats(w.sceneData(),24),camera);
+    return sample;
+  };
+  const expected=snapshot();
+  for(let j=0;j<36;j++){
+    w.step(.8,-.6,j===12?3:1,.08,180);
+    const n=w.gpuFrame(390,844,j*.18,j*.019-.64,4.7+.3*j,.08);
+    peak=Math.max(peak,n);
+    assert.ok(n>0&&n<=65536&&n%3===0);
+  }
+  assert.deepEqual(snapshot(),expected);
+  console.log('PASS',name,'repeated camera, clock and mesh after crossing and role swap');
+}
+assert.equal(w.memory.buffer,memory);
+console.log('PASS stable memory, maximum observed vertices',peak,'of 65536');
