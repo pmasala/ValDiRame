@@ -1,0 +1,21 @@
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/.vs/
+/.idea/
+/.vscode/
+**/Plugins/**/Binaries/
+**/Plugins/**/Intermediate/
+*.VC.db
+*.sln
+*.suo
+*.xcodeproj/
+*.xcworkspace/
+*.user
+.DS_Store
+Thumbs.db
+/build/
+
+# Riferimenti visivi locali, esclusi dalla distribuzione
+/Riferimenti/
