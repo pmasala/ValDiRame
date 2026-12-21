@@ -34,6 +34,24 @@ Il gioco chiede un contesto WebGL 2 con preferenza per le prestazioni, poi ripro
 
 Se leggi **CPU · WebAssembly**, controlla il motivo indicato nel menu. Per testare il percorso principale riapri la pagina senza `?renderer=cpu` in un browser con accelerazione grafica attiva. In caso di perdita del contesto, ricaricare riavvia l'intera partita.
 
+### Misura ripetibile a 1920 × 1080
+
+Da **Esc** scegli **Prova prestazioni · 1080p** o apri [la prova locale](http://127.0.0.1:8080/prova.html). Per confrontare due build usa la stessa macchina, browser, frequenza del monitor e alimentazione. Ferma gli altri carichi grafici. La prova parte automaticamente. Mantieni la scheda in primo piano e annota il nome del dispositivo, se visibile. Ripeti tre volte. Se il browser non offre WebGL 2, riduce la risoluzione, perde il contesto o nasconde la pagina, la prova si ferma.
+
+In partita il limite WebGL sale da 1.980.000 a 2.073.600 pixel e la risoluzione resta adattiva. La prova usa sempre un buffer di 1920 × 1080, anche se la superficie visualizzata è più piccola. Esegue lo stesso modulo WASM e lo stesso renderer del gioco, senza audio, comandi e interfaccia di gioco. Il passo di simulazione è fisso a 1/60 s. La prova scarta 30 fotogrammi iniziali per scena e misura il tempo effettivo fra due chiamate a `requestAnimationFrame` per ogni fotogramma successivo.
+
+| Scena | Fotogrammi misurati | Movimento e condizioni |
+| --- | --- | --- |
+| Guado al tramonto | 480 | Veduta 1, corsa lungo (0,8, −0,6), camera a 8,5 m, angoli −0,15 e −0,126 radianti |
+| Pioggia nel bosco | 120 | Veduta 2, pioggia avviata sette secondi di simulazione prima del riscaldamento |
+| Borgo di notte | 120 | Veduta 4, camera ferma vicino alle luci delle case |
+
+Gli **FPS** corrispondono al numero di intervalli diviso per la loro durata complessiva in secondi. Il valore **Frame** è il 95° percentile degli intervalli. A 60 FPS il tempo disponibile è circa 16,67 ms. La frequenza del monitor e la pianificazione del browser condizionano anche questo dato. Confronta le singole scene, il p95 e il conteggio degli intervalli oltre 25 ms per individuare gli scatti che la media nasconde.
+
+**CPU** comprende simulazione, geometria e invio dei comandi, incluse eventuali attese del driver. **GPU** usa `EXT_disjoint_timer_query_webgl2` con richieste asincrone ogni quattro fotogrammi, se supportate. I campioni mancanti rimangono vuoti e una discontinuità del timer invalida le letture GPU della prova. Evita di sommare le due colonne perché il lavoro può sovrapporsi.
+
+**Scarica i dati** genera in locale `ValDiRame_1080p.json`. Include i campioni, il dispositivo segnalato dal browser, le statistiche per scena, il dettaglio del guado in quattro tratti da 120 fotogrammi e la memoria lineare WASM in byte. La memoria WASM esclude risorse grafiche, heap JavaScript e altri processi. Nessun dato di misura viene inviato in rete.
+
 ## Il San Bernardo
 
 Con **G** o **Esplora** il cane sceglie punti asciutti ai lati del sentiero e si ferma ad annusare. Se ti allontani, recupera terreno. Premi di nuovo **G** per tenerlo al fianco. **E** interrompe sia l'esplorazione sia l'attesa e richiama il compagno. **Q** alterna attesa e seguito. **C** scambia i ruoli lasciando entrambi sul posto.
@@ -49,6 +67,7 @@ Il comando **P** o **Carezza** è disponibile quando guidi il viandante, entramb
 - [Raster.h](Raster.h) proietta le coordinate in metri sul piano immagine e verifica la visibilità di ogni pixel con un buffer di profondità. [Landscape.h](Landscape.h), [Actors.h](Actors.h) e [View.h](View.h) costruiscono il paesaggio e gli attori, calcolano luce e acqua e seguono il personaggio selezionato.
 - [botany.js](../docs/botany.js) genera localmente le pennellate degli alberi e dei prati. [gioco.js](../docs/gioco.js) gestisce comandi, tempo, qualità adattiva, interfaccia e aggiornamento della tela HTML. [suoni.js](../docs/suoni.js) sintetizza l'ambiente in Web Audio dopo l'attivazione esplicita.
 - [gpu.js](../docs/gpu.js) legge la griglia e la vegetazione una volta. Per ogni fotogramma WebAssembly aggiorna le pose e i triangoli mobili, i colori, la camera e la luce. Le funzioni `gpuFrame` e `frame` seguono la stessa simulazione. Il massimo di 65.536 vertici riguarda lo stream dinamico, separato da terreno e piante.
+- [visibilita.js](../docs/visibilita.js) suddivide il terreno in blocchi da 25 m senza cambiare la triangolazione. Seleziona le piante per vista diretta, riflesso e ombra, conservando quelle che proiettano ombre da fuori campo. I gruppi invariati riutilizzano i dati già inviati.
 - [luce.js](../docs/luce.js) contiene gli shader GLSL ES 3.00. La scena usa una mappa delle ombre da 1536 × 1536, una vista specchiata a metà risoluzione per asse, l'acqua con increspature e un passaggio finale per la grana e la luce nella foschia. La vegetazione combina tronchi geometrici, piani incrociati e pennellate istanziate. Le chiome e l'erba usano texture procedurali con trasparenza.
 - In assenza di WebGL 2, se il contesto si perde o se la compilazione dei programmi fallisce, il renderer software scrive un buffer RGBA. Conserva movimento, vento, orologio, suoni e le quattro vedute con ombre e riflessi semplificati. Ricaricando la pagina si ritenta WebGL 2. La versione web è indipendente dall'installazione di Unreal.
 
@@ -67,6 +86,8 @@ Per indicare un'altra posizione dell'eseguibile usa `ZIG=/percorso/zig bash Web/
 [TrailTests.cpp](../Tests/TrailTests.cpp) verifica il contatto con pareti e tronchi, lo scorrimento, le deviazioni, una zona chiusa, la scelta del guado e i passi bloccati. [companion.mjs](companion.mjs) viene eseguito da `node Web/check.mjs` sul modulo distribuito. Prova anche 240 richiami in tre zone con entrambi i ruoli, controllando a 60 Hz gli spostamenti, le distanze e la posizione rispetto agli ostacoli. Per ripetere a mano una prova, premi **4**, lascia il compagno in attesa con **Q**, gira intorno a una casa, fermati e richiamalo con **E**. Ripeti dopo **C**.
 
 [weather.mjs](weather.mjs), eseguito da `node Web/check.mjs`, verifica le transizioni a 30 e 120 Hz, il ciclo automatico, il ripristino, il ritardo fra rive nei due versi, il riparo della prima casa e le onde prodotte camminando in aria calma.
+
+[performance.mjs](performance.mjs) controlla i limiti di risoluzione, la copertura della griglia, le proiezioni dirette e riflesse, le piante visibili e le ombre da fuori campo. Prova anche il calcolo degli intervalli e simula timer GPU assenti, in ritardo o invalidati. La misura su hardware richiede [prova.html](../docs/prova.html).
 
 ## Distribuzione
 

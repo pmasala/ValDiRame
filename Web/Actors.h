@@ -2,6 +2,27 @@
 #include "Landscape.h"
 
 namespace valley {
+// Trigonometric samples of the unit rings are common to every joint and
+// every animal. Keep separate coordinates for the face-centred normals.
+struct RingAngles {
+    float x[16],y[16],nx[16],ny[16];
+};
+RingAngles ringsBySides[17];
+float latitudeZ[7],latitudeR[7];
+void prepareRings(){
+    for(int count=3;count<=16;count++){
+        auto& table=ringsBySides[count];
+        for(int i=0;i<count;i++){
+            float a=TwoPi*i/count,b=(i+.5f)*TwoPi/count;
+            table.x[i]=cosf(a);table.y[i]=sinf(a);
+            table.nx[i]=cosf(b);table.ny[i]=sinf(b);
+        }
+    }
+    for(int j=0;j<=6;j++){
+        float a=-Pi*.5f+Pi*j/6;
+        latitudeZ[j]=sinf(a);latitudeR[j]=cosf(a);
+    }
+}
 // A local articulated frame, in metres. Forward and side rotate together.
 struct Rig {
     V anchor,F,L;
@@ -15,18 +36,17 @@ struct Rig {
         const float u=sinf(lean),v=cosf(lean);
         const V axis=F*v+V{0,0,-u},top=F*u+V{0,0,v};
         const Color base=lit(pigment,distance);
+        const auto& table=ringsBySides[sides];
         for(int j=0;j<=6;j++){
-            float z=-Pi*.5f+Pi*j/6,dz=sinf(z),r=cosf(z);
+            float dz=latitudeZ[j],r=latitudeR[j];
             for(int i=0;i<sides;i++){
-                float a=i*TwoPi/sides;
-                V h=axis*(radius.x*r*cosf(a))+L*(radius.y*r*sinf(a))+top*(radius.z*dz);
+                V h=axis*(radius.x*r*table.x[i])+L*(radius.y*r*table.y[i])+top*(radius.z*dz);
                 if(gpu)shell[i]=middle+h;
                 else ring[i]=cam.project(middle+h);
             }
             if(j)for(int i=0;i<sides;i++){
                 int k=(i+1)%sides;
-                float a=(i+.5f)*TwoPi/sides;
-                V n=axis*(r*cosf(a))+L*(r*sinf(a))+top*dz;
+                V n=axis*(r*table.nx[i])+L*(r*table.ny[i])+top*dz;
                 float edgeLight=sat(dot(n,sun))*.52f;
                 Color c=base*(.73f+.22f*dz+edgeLight)+Color(255,155,60)*(sq(edgeLight)*gold*.75f);
                 if(gpu){

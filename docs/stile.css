@@ -101,3 +101,6 @@ body.quiet header,body.quiet footer,body.quiet #dogActions,body.quiet #pad,body.
 #device{color:#c6c5b7;text-align:left;font-size:.78rem;line-height:1.35;overflow-wrap:anywhere;margin:4px 0 12px}
 #renderer{color:var(--amber);font-weight:600}
 .engine{gap:6px;flex-wrap:wrap}
+.bench{display:flex;align-items:center;justify-content:space-between;font-size:.86rem;color:var(--amber);border-block:1px solid #edcd9638;text-decoration:none;padding:11px 1px;gap:8px;text-align:left}
+.bench span{font-size:.76rem;color:#c6c5b7}
+.bench:hover,.bench:focus-visible{color:var(--milk)}

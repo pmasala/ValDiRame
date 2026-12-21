@@ -1,4 +1,49 @@
-# Val di Rame · versione web 0.4
+# Val di Rame · versione web 0.5
+
+## Ottimizzazione del renderer web · 21 dicembre 2026
+
+**Obiettivo aperto.** Il limite precedente di 1.980.000 pixel impediva di renderizzare a 1920 × 1080 in partita. Il nuovo limite WebGL 2 è di 2.073.600 pixel. Il gioco adatta ancora la risoluzione. La [prova prestazioni](docs/prova.html) la mantiene fissa per tutta la misura. Il server di verifica è privo di GPU fisica e il browser remoto non ha fornito WebGL 2. Rimangono da misurare i 60 FPS sul PC di riferimento.
+
+Il renderer esclude il terreno e le creste fuori campo. Per le piante calcola separatamente visibilità, riflesso e proiezione delle ombre. Il passaggio delle ombre scrive soltanto la profondità. La vista specchiata esclude le righe che l'acqua non campiona e somma le onde ancora attive. Il modulo WASM riusa seno e coseno degli anelli delle articolazioni. Restano le stesse texture procedurali di pigmento, la grana, la luce diffusa nella foschia, le ombre a 1536 × 1536 e i riflessi a metà risoluzione per asse.
+
+| Prova | Evidenza della 0.5 | Controllo aperto |
+| --- | --- | --- |
+| 01 · Riva | 18 catture Full HD identiche alla 0.4 sullo stesso renderer software, fra cui alba, tramonto, notte e pioggia | Controllare sulle GPU reali le chiome in movimento e la continuità del riflesso durante le rotazioni |
+| 02 · Raffica | Superati i controlli dell'ordine di propagazione sulle rive, del riparo dietro la casa e delle onde in aria calma | Riparo dietro le rocce e transizioni ai margini del bosco |
+| 03 · Guado | Superati andata, ritorno e nuoto. Controllate le immagini della traversata con pioggia e cane | Verificare appoggio di piedi e zampe sui pendii ripidi |
+| 04 · Compagno | 240 richiami riusciti, 54 deviazioni in 128.858 passi. Rientro più lungo in 357 passi a 60 Hz | Verifica visiva delle occlusioni in gioco e realizzazione della passerella |
+| 05 · Fauna | Nessuna modifica al comportamento degli animali. I controlli di geometria e il confronto delle viste sono superati | Manca una prova completa di avvicinamento e ritorno alla calma per ambiente |
+| 06 · Notte e ascolto | Passaggio della mezzanotte verificato. Catture notturne e filmato con due canali audio a 48 kHz | Ascolto in cuffia su dispositivo reale e transizioni di ambiente |
+| 07 · Mappa | Quattro partenze ripetibili. Controllate tutte le 62.500 celle del terreno e 58.030 punti visibili in 64 proiezioni dirette e riflesse | Le montagne restano di sfondo e i due anelli sono da completare |
+| 08 · Prestazioni | Misurati il carico della geometria e i tempi CPU. Completata la sequenza di 720 fotogrammi tramite adattatore OpenGL ES 3 su CPU | Misurare FPS e p95 su GPU fisica identificata, poi ripetere sul telefono |
+
+### Misure sul guado a 1920 × 1080
+
+Linux, Intel Xeon Platinum 8573C, Node 24.24, WebAssembly con Zig 0.13.0. Memoria lineare del modulo di 50.135.040 byte in entrambe le versioni. Il percorso parte dalla veduta 1 e prosegue di corsa per 480 passi di 1/60 s, direzione (0,8, −0,6), angoli −0,15 e −0,126 radianti, distanza 8,5 m. Le due serie di tempi qui sotto esaminano parti diverse della stessa pipeline e non si sommano.
+
+| Misura | 0.4 | 0.5 |
+| --- | ---: | ---: |
+| Simulazione e geometria WASM, mediana | 0,620 ms | 0,306 ms |
+| Simulazione e geometria WASM, p95 | 1,187 ms | 0,666 ms |
+| Vertici inviati per fotogramma, media con indici e istanze | 1.115.127 | 382.576 |
+| Aggiornamenti dinamici per fotogramma, byte medi | 1.324.513 | 1.154.482 |
+| Chiamate di disegno per fotogramma, media | 18 | 32 |
+| Disegno OpenGL ES 3 su CPU, mediana | 172,7 ms | 155,6 ms |
+| Disegno OpenGL ES 3 su CPU, p95 | 211,7 ms | 187,7 ms |
+
+- **WASM**. Dopo 60 chiamate di riscaldamento, misurati insieme `step` e `gpuFrame` per tre traversate, alternando l'ordine delle versioni a ogni passo. Esclusi gli invii WebGL e il disegno. Il massimo nel test separato di rotazione della camera scende da 58.029 a 43.863 vertici dinamici su 65.536 disponibili.
+- **Carico grafico**. Conteggiate tutte le chiamate delle varie viste, incluse ombre e riflessi, ogni 12 passi. Il 65,7% in meno di vertici comporta più chiamate per i gruppi visibili. Su altre dieci vedute la media passa da 1.103.969 a 416.269 vertici. Questi conteggi non misurano il tempo GPU.
+- **Disegno in software**. Dopo cinque fotogrammi iniziali per versione, 40 coppie di campioni ogni 12 passi nello stesso contesto Mesa llvmpipe, ordine alternato. Tempo da ingresso nel renderer a `gl.finish()` una volta per fotogramma. La 0.5 è più rapida in 34 coppie su 40. Il tratto mediamente più lento in entrambe le versioni va dal passo 241 al 360 e scende da 186,2 a 170,8 ms. Le prime misure separate con attese fra i passaggi grafici hanno dato risultati misti, compreso un peggioramento del p95. L'host è condiviso. I valori sono indicativi e non prevedono la velocità su una scheda video.
+
+### Controlli eseguiti e prossima prova
+
+Ricompilato il modulo. Superati i controlli sintattici JavaScript, `bash Tests/check.sh` (12 prove di simulazione, 7 di navigazione, 176.982 triangoli e 200 aggiornamenti) e `node Web/check.mjs`. Il test di visibilità comprende le piante che proiettano ombre da fuori campo e i passaggi fra zone di prato. I casi di timer GPU assente, ritardato e invalidato sono simulati. Nel browser remoto sono stati verificati l'accesso dalla pausa e il messaggio per WebGL 2 assente. Unreal non è disponibile e non è stato modificato.
+
+Il confronto binario interessa dieci viste e otto istanti del guado. Le immagini e i 288 fotogrammi del filmato di 12 secondi provengono dal renderer del progetto eseguito tramite OpenGL ES 3 su CPU. La registrazione è a passo fisso, con Web Audio offline, guadagno di esportazione di 9 dB e dissolvenza finale. La sua cadenza di 24 FPS non è una misura del gioco. Il dipinto di riferimento resta privato.
+
+**Prossima prova**. Sul PC di riferimento, seguire la [procedura Full HD](Web/README.md), registrare GPU e frequenza dello schermo, scaricare tre rapporti e confrontare il p95 con i 16,67 ms disponibili. Esaminare la scena peggiore e i quattro tratti del guado, poi ripetere la traversata interattiva a schermo intero con audio. Verificare da **Esc** la risoluzione effettiva.
+
+## Storico della versione web 0.4
 
 ## Acquerello e meteo · 21 dicembre 2026
 

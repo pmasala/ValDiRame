@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172623">
+  <title>Val di Rame · Prova a 1080p</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./prova.css">
+</head>
+<body>
+  <canvas width="1920" height="1080" aria-label="Percorso di prova di Val di Rame"></canvas>
+  <main>
+    <p class="eyebrow">Val di Rame <span>·</span> 1920 × 1080</p>
+    <h1 id="title" aria-live="polite">Si apre la valle…</h1>
+    <p id="device"></p>
+    <p id="notice">Tieni la scheda in primo piano. La prova attraversa il guado e visita il bosco e il borgo.</p>
+    <progress max="720" value="0" aria-label="Fotogrammi completati"></progress>
+    <section hidden id="results">
+      <div class="scroll"><table>
+        <caption>Tempi al 95° percentile in millisecondi</caption>
+        <thead><tr><th>Scena</th><th>FPS</th><th>Frame</th><th>CPU</th><th>GPU</th><th>Oltre 25 ms</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p id="legend">Frame misura gli intervalli fra aggiornamenti del browser. CPU misura la simulazione e l’invio dei comandi grafici. La colonna GPU richiede il timer del driver. Il simbolo — indica un dato non disponibile.</p>
+    </section>
+    <nav>
+      <a href="./">Torna nella valle</a>
+      <button id="restart" hidden>Ripeti la prova</button>
+      <button id="save" hidden>Scarica i dati</button>
+    </nav>
+  </main>
+  <script type="module" src="./prova.js"></script>
+</body></html>

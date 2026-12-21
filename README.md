@@ -2,7 +2,7 @@
 
 Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. Puoi attraversare il guado, seguire il corso d'acqua verso il lago o esplorare il borgo. La prima area misura 250 × 250 metri.
 
-## Gioca nel browser · versione 0.4
+## Gioca nel browser · versione 0.5
 
 La veduta di partenza abbraccia le due rive. Con **I** nascondi i comandi e con **F** passi allo schermo intero. Al primo passo la camera si avvicina. Premi **V** per riprendere la visuale panoramica. Con **N** fai arrivare la pioggia e con **L** inverti il vento. Le transizioni richiedono qualche secondo.
 
@@ -35,6 +35,10 @@ Apri [Val di Rame in locale](http://127.0.0.1:8080/). Sul computer usa **WASD** 
 | Esc / R | Pausa e guida / Riparti dal guado |
 
 La simulazione in C++ è condivisa con il progetto Unreal. Il browser sceglie WebGL 2 per ombre, riflessi e luce nella foschia. Se manca il supporto grafico, il gioco continua con il renderer software in WebAssembly. Premi **Esc** per controllare il renderer, il dispositivo segnalato dal browser o il motivo del passaggio alla CPU. In pausa puoi anche cambiare il meteo, il vento e la visuale, oppure ripartire da una delle quattro vedute. Ogni veduta ripristina anche il compagno e l'orario. Consulta le [istruzioni di compilazione e distribuzione](Web/README.md) e lo [stato delle verifiche](STATO.md).
+
+### Misura gli FPS a 1080p
+
+Da **Esc** apri [Prova prestazioni · 1080p](docs/prova.html) e lascia la scheda visibile. Su un server locale puoi anche [aprire direttamente la prova](http://127.0.0.1:8080/prova.html). Il gioco adatta la risoluzione allo schermo e al carico. La prova la blocca a **1920 × 1080** e percorre il guado, il bosco sotto la pioggia e il borgo di notte. Mostra gli FPS e i tempi al 95° percentile, con la possibilità di scaricare i dati. L'obiettivo di 60 FPS su GPU fisica resta da verificare sul PC di riferimento.
 
 ## Progetto Unreal Engine 5.5
 

@@ -1,3 +1,4 @@
+import {openGL,identifyGL,resolution} from './grafica.js';
 import {views} from './viste.js';
 import {paintTrees} from './botany.js';
 import {soundscape} from './suoni.js';
@@ -17,12 +18,7 @@ overlay.addEventListener('webglcontextlost',()=>{
   fallback('Contesto WebGL 2 perso. Ricarica la pagina per riprovare.');pendingResize=true;
 });
 function describeGL(gl){
-  let renderer='';
-  try{
-    const ext=gl.getExtension('WEBGL_debug_renderer_info');
-    if(ext)renderer=gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||'';
-  }catch{ /* The browser may deliberately withhold the driver name. */ }
-  const software=/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver|warp renderer|lavapipe/i.test(renderer);
+  const {renderer,software}=identifyGL(gl);
   $('renderer').textContent=software?'WebGL 2 · software':'WebGL 2';
   $('device').textContent=renderer||'Il browser non espone il nome del dispositivo grafico.';
 }
@@ -204,11 +200,14 @@ pad.onpointerdown=e=>{stick=e.pointerId;pad.setPointerCapture(stick);joy(e)};
 pad.onpointermove=joy;
 pad.onlostpointercapture=()=>{stick=null;analog.x=analog.y=0;pad.firstElementChild.style.transform=''};
 function resize(){
-  const area=innerWidth*innerHeight;
-  const factor=Math.min(devicePixelRatio||1,Math.sqrt((renderGPU?1980000:1160000)/area),1920/innerWidth,1728/innerHeight)*ratio;
-  width=canvas.width=Math.max(1,Math.floor(innerWidth*factor));
-  height=canvas.height=Math.max(1,Math.floor(innerHeight*factor));
-  if(renderGPU){overlay.width=width;overlay.height=height}
+  [width,height]=resolution(innerWidth,innerHeight,devicePixelRatio,!!renderGPU,ratio);
+  // Keep the input canvas lightweight when WebGL owns the image.
+  if(renderGPU){
+    if(overlay.width!==width)overlay.width=width;
+    if(overlay.height!==height)overlay.height=height;
+  }else{
+    canvas.width=width;canvas.height=height;
+  }
   frameImage=null;
 }
 window.addEventListener('resize',()=>{pendingResize=true});
@@ -300,9 +299,7 @@ async function start(){
   paintTrees(wasm);
   try{
     const cpu=query.get('renderer')==='cpu';
-    const options={alpha:false,antialias:false,depth:false};
-    const gl=cpu?null:(overlay.getContext('webgl2',{...options,powerPreference:'high-performance'})
-      ||overlay.getContext('webgl2',options));
+    const gl=cpu?null:openGL(overlay);
     if(gl){
       const {createRenderer}=await import('./gpu.js');
       renderGPU=createRenderer(gl,wasm);

@@ -118,3 +118,4 @@ console.log('PASS stable memory, maximum observed vertices',peak,'of 65536');
 
 await import('./companion.mjs');
 await import('./weather.mjs');
+await import('./performance.mjs');

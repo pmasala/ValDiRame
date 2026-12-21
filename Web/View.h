@@ -192,7 +192,7 @@ void render(const rame::Ford& sim,int w,int h,float yaw,float pitch,float distan
 }
 }
 
-API(prepare) void prepare(){valley::prepare();buildPaths();}
+API(prepare) void prepare(){valley::prepareRings();valley::prepare();buildPaths();}
 API(texture) unsigned char* texture(int n){
     if(n<0||n>=10)return nullptr;
     return reinterpret_cast<unsigned char*>(valley::brushes[n]);

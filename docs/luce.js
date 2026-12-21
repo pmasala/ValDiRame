@@ -89,13 +89,24 @@ void main(){
   pigment=color/255.;
   gl_Position=project(world);
 }`;
-export const surfaceFragment=common+lighting+`
+// Opaque surfaces can use early depth rejection. Only the mirror needs
+// the below-water discard. The shadow pass never samples light or pigment.
+export const depthFragment=common+`
+void main(){}
+`;
+export const leafDepthFragment=common+`
+uniform sampler2DArray botany;
+in vec3 uvw;
+flat in int stem;
+void main(){
+  if(stem==0&&texture(botany,uvw).a<.39)discard;
+}`;
+const surfaceSource=mirror=>common+lighting+`
 uniform int material; // 0 ground, 1 distant rock, 2 architecture & actors
 in vec3 world,pigment;
 out vec4 ink;
 void main(){
-  if(pass==2){ink=vec4(1.);return;}
-  if(pass==1 && world.z<-.018)discard;
+  ${mirror?'if(world.z<-.018)discard;':''}
   float d=distance(eye,world);
   vec3 c=pigment;
   if(material==1){
@@ -139,6 +150,9 @@ void main(){
   }
   ink=vec4(c,1.);
 }`;
+
+export const surfaceFragment=surfaceSource(false);
+export const reflectedFragment=surfaceSource(true);
 
 // Each plant is rooted in the terrain. Three intersecting crowns on the large
 // trees, two planes per shrub, fine meadow strokes and a tapered hexagonal trunk.
@@ -203,7 +217,6 @@ out vec4 ink;
 void main(){
   vec4 c=stem==1?vec4(.255,.16,.118,1.):texture(botany,uvw);
   if(c.a<.39)discard;
-  if(pass==2){ink=vec4(1.);return;}
   if(pass==1&&world.z<0.)discard;
   float d=distance(world,eye);
   float dark=shadow(world);
@@ -267,6 +280,7 @@ export const waterFragment=common+lighting+`
 uniform sampler2D mirrorTex,bankTex;
 uniform vec2 size;
 uniform vec3 rings[12];
+uniform int ringCount;
 in vec3 world;
 out vec4 ink;
 void main(){
@@ -275,10 +289,11 @@ void main(){
   float d=distance(world,eye);
   float ripples=0.;
   vec2 displacement=vec2(0.);
-  for(int i=0;i<12;i++){
+  for(int i=0;i<ringCount;i++){
     float age=rings[i].z;
-    if(age>=1.)continue;
     vec2 v=p-rings[i].xy;
+    // At 2.5 m even the oldest ring contributes less than one colour bit.
+    if(dot(v,v)>6.25)continue;
     float r=length(v);
     float b=r-.12-1.22*age;
     ripples+=exp(-b*b*398.)*(1.-age);

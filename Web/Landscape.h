@@ -187,6 +187,17 @@ void paintSky(){
         }
     }
 }
+// Both the main and mirrored views see the ridge. Reject a strip only
+// when all eight corners, including their reflections, miss the same side.
+bool outsideRidge(const V* a,const V* b,float sign){
+    V normal=cam.forward+cam.right*(sign*2*cam.focal/width);
+    float threshold=dot(normal,cam.pos)-.10f;
+    for(const V* col:{a,b})for(int j=0;j<4;j++){
+        const V& p=col[j];
+        if(p.x*normal.x+p.y*normal.y+abs(p.z*normal.z)>=threshold)return false;
+    }
+    return true;
+}
 void mountains(){
     rocks=!gpu;
     for(int layer=3;layer>=0;--layer){
@@ -194,6 +205,7 @@ void mountains(){
             auto& a=ridge[layer][i];
             auto& b=ridge[layer][(i+1)%Segments];
             if(dot(a[0]-cam.pos,cam.forward)<-10)continue;
+            if(gpu&&(outsideRidge(a,b,-1)||outsideRidge(a,b,1)))continue;
             float sunlit=sat(.55f+4.0f*(a[3].z-b[3].z)/(a[3].z+4));
             for(int j=0;j<3;j++){
                 float broken=valueNoise(i*.088f+j*.52f,layer+6.6f);
