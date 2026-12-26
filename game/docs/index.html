@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#172623">
+  <title>Val di Rame · In cerca di Alba</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="./ford.wasm?v=65" as="fetch" crossorigin>
+  <link rel="preload" href="./quartieri/base.vdr" as="fetch" crossorigin>
+  <link rel="modulepreload" href="./gioco.js?v=65">
+  <link rel="stylesheet" href="./stile.css?v=57">
+<link rel="stylesheet" href="./facile.css?v=57">
+</head>
+<body class="facile">
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+  <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.3" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.3 4.3l2.2 2.2m11 11 2.2 2.2M4.3 19.7l2.2-2.2m11-11 2.2-2.2"/></symbol>
+  <symbol id="night" viewBox="0 0 24 24"><path d="M20 15.5A9 9 0 1 1 8.5 4 9 9 0 0 0 20 15.5zM17 3v6m-3-3h6"/></symbol>
+  <symbol id="paw" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><ellipse cx="9" cy="5.6" rx="2.25" ry="3.55"/><ellipse cx="15" cy="5.6" rx="2.25" ry="3.55"/><ellipse cx="4.1" cy="10" rx="2.3" ry="3.1"/><ellipse cx="19.9" cy="10" rx="2.3" ry="3.1"/><path d="M12 10c-3.5 0-9 7-7.5 10 1.4 3 5.2.3 7.5.3s6.1 2.7 7.5-.3c1.5-3-4-10-7.5-10z"/></g></symbol>
+  <symbol id="whistle" viewBox="0 0 24 24"><path d="M4 5l4 4m-6 1 4 1m3-8 2 4M5 15l6-4 2 1a5 5 0 1 1-1 6l-6 1z"/><circle cx="17" cy="16" r="1.5"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+</defs></svg>
+<canvas id="scene" aria-label="Mondo 3D di Val di Rame. Muoviti con WASD e trascina per guardarti intorno." tabindex="0"></canvas>
+<canvas id="gpu" aria-hidden="true" hidden></canvas>
+<div id="grain"></div><div id="shade"></div>
+<output id="message" aria-live="polite"></output>
+<dialog id="panel" aria-labelledby="heading">
+  <div class="sheet">
+    <button id="dismiss" aria-label="Chiudi"><svg><use href="#close"/></svg></button>
+    <small>Val di Rame · 0.65 · Sottobosco</small>
+    <h2 id="heading">Pausa</h2>
+    <div id="instructions">
+      <p class="lead">Premi X per aprire porte e finestre. In Pausa puoi esplorare e tornare alla storia.</p>
+      <div class="engine"><span id="renderer"></span><span id="performance"></span></div>
+      <button id="quality" aria-pressed="false"><span>Risoluzione</span><strong>Automatica</strong></button>
+      <p id="roomState" aria-live="polite"></p>
+      <p id="device"></p>
+      <details id="soglie">
+        <summary>Visita gli interni · 18 edifici</summary>
+        <div id="interni" role="group" aria-label="Riparti dentro una casa"></div>
+      </details>
+      <aside id="roomStory" hidden><strong></strong><p></p></aside>
+      <a class="bench" href="./prova.html" target="_blank" rel="noopener">Prova prestazioni · 1080p <span>Nuova scheda</span></a>
+      <button id="flowerView"><kbd>O</kbd> Tra le aquilegie</button>
+      <div id="viste" role="group" aria-label="Riparti da una veduta"></div>
+      <div class="clima">
+        <button id="lens"><span>Obiettivo <kbd>Z</kbd></span><strong>Normale</strong></button>
+        <button id="weather"><span>Meteo <kbd>N</kbd></span><strong>Variabile</strong></button>
+        <button id="wind"><span>Vento <kbd>L</kbd></span><strong>Di valle</strong></button>
+        <button id="view"><span>Visuale <kbd>V</kbd></span><strong>Panorama</strong></button>
+      </div>
+      <dl>
+        <dt>Cammina e corri</dt><dd>WASD · Maiusc</dd>
+        <dt>Guarda intorno</dt><dd>Trascina · Frecce</dd>
+        <dt>Avvicina o allontana</dt><dd>Rotellina · V</dd>
+        <dt>Gesto della storia</dt><dd>Invio</dd>
+        <dt>Apri o chiudi</dt><dd>X</dd>
+        <dt>Visuale tra gli steli</dt><dd>Z</dd>
+        <dt>Scegli il tuo cane</dt><dd>K</dd>
+        <dt>Cambia personaggio</dt><dd>C</dd>
+        <dt>Attendi · Richiama</dt><dd>Q · E</dd>
+        <dt>Cambia oggetto · Lancia o ferma</dt><dd>U · Spazio</dd>
+        <dt>Chiedi la zampa</dt><dd>Y</dd>
+        <dt>Esplorazione libera · Carezza</dt><dd>G · P</dd>
+        <dt>Ora del giorno · Accelera</dt><dd>H · T premuto</dd>
+        <dt>Mappa · Audio</dt><dd>M · B</dd>
+        <dt>Schermo intero · Nascondi comandi</dt><dd>F · I</dd>
+      </dl>
+      <p class="touchGuide">Trascina Cammina per camminare o correre. Trascina il paesaggio per guardarti intorno. Usa Pausa per cambiare guida e Riquadra per riallineare la visuale. Scegli un oggetto e tocca Lancia per giocare sul prato. Muoviti per interrompere il riporto.</p>
+      <div class="opts"><button id="wait">Fai aspettare il compagno</button><button id="reset">Torna al guado</button></div>
+    </div>
+    <div id="atlas" hidden>
+      <canvas id="plan" width="640" height="640"></canvas>
+      <p id="mapNote"></p>
+      <div class="directions"><button id="mapScale">Qui intorno</button><button id="mapMode">Esplora da qui</button></div>
+    </div>
+    <button id="resume">Riprendi il viaggio</button>
+  </div>
+</dialog>
+<dialog id="kennel" aria-labelledby="dogTitle">
+  <div class="adoption">
+    <div class="portrait">
+      <canvas id="clearing" width="1200" height="1200" aria-hidden="true"></canvas>
+      <canvas id="spin" tabindex="0"></canvas>
+      <div class="caption"><strong id="breed" aria-live="polite"></strong><span>Tocca per la zampa · Trascina per ruotare</span></div>
+    </div>
+    <div class="choice">
+      <small>Val di Rame</small>
+      <h2 id="dogTitle">Scegli il tuo cane</h2>
+      <div id="litter" role="group" aria-label="Cani disponibili"></div>
+      <label class="tag" for="dogName">Nome<input type="text" id="dogName" maxlength="18" autocomplete="off" spellcheck="false" autocapitalize="words"><svg viewBox="0 0 24 24"><path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4"/></svg></label>
+      <button id="takeDog"></button>
+    </div>
+    <button id="closeDogs" aria-label="Chiudi senza cambiare cane"><svg><use href="#close"/></svg></button>
+  </div>
+</dialog>
+<div id="loading"><h2>Val di Rame</h2><p>Si apre la valle…</p></div>
+<script type="module" src="./gioco.js?v=65"></script>
+</body></html>

@@ -1,0 +1,12 @@
+{
+  "name": "val-di-rame-cattura",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "happy-dom": "21.0.4",
+    "koffi": "3.5.1",
+    "webgpu": "0.6.2",
+    "node-web-audio-api": "2.3.0"
+  }
+}

@@ -6,6 +6,10 @@ Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del 
 
 Le librerie per C++17 e WebAssembly sono in [Engine3D](Engine3D/). Il modulo Motion aggiunge appoggi, movimento secondario, sguardo, resa delle fibre e camera predittiva. Con Zig 0.13.0 e gli strumenti indicati nel [manuale](Engine3D/README.md), `bash Engine3D/verify.sh` compila e verifica tutte le estensioni, inclusa la [0.76](Engine3D/studio/). Queste librerie sono sperimentali e separate dal gioco qui sotto.
 
+## [Sorgenti del gioco 0.65](game/)
+
+La nuova cartella contiene la simulazione e i dieci capitoli con nomi di fantasia. Per provare percorsi, regole e salvataggi senza risorse grafiche eseguire `bash game/Tests/source.sh`. Le risorse artistiche richieste dal nuovo client restano esterne.
+
 ## Gioca nel browser · versione 0.7
 
 Premi **5** per guardare il Ponte degli aceri dallo stagno, oppure **7** per partire all’imbocco. Avanza con **W**, poi tieni premuto **Maiusc** per passare alla corsa. Il San Bernardo ti affianca quando c’è spazio. Con **C** puoi guidarlo e osservare il passaggio dal trotto al galoppo. Attiva l’audio con **B** per sentire il legno sotto i passi.
