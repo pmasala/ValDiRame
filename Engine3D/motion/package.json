@@ -1,0 +1,1 @@
+{"name":"engine3d-motion","type":"module","version":"0.86.0","private":true,"scripts":{"test":"bash check.sh"}}

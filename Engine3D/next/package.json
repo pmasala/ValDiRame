@@ -1,0 +1,1 @@
+{"name":"engine3d-lab","version":"0.66.0","private":true,"type":"module","scripts":{"test":"bash check.sh"}}

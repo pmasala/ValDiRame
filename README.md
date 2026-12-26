@@ -2,6 +2,10 @@
 
 Un viandante e il suo San Bernardo raggiungono un'ansa del fiume poco prima del tramonto. Puoi attraversare il guado, seguire il corso d'acqua verso il lago o esplorare il borgo. La prima area misura 250 × 250 metri.
 
+## [Engine3D 0.86](Engine3D/motion/)
+
+Le librerie per C++17 e WebAssembly sono in [Engine3D](Engine3D/). Il modulo Motion aggiunge appoggi, movimento secondario, sguardo, resa delle fibre e camera predittiva. Con Zig 0.13.0 e gli strumenti indicati nel [manuale](Engine3D/README.md), `bash Engine3D/verify.sh` compila e verifica tutte le estensioni, inclusa la [0.76](Engine3D/studio/). Queste librerie sono sperimentali e separate dal gioco qui sotto.
+
 ## Gioca nel browser · versione 0.7
 
 Premi **5** per guardare il Ponte degli aceri dallo stagno, oppure **7** per partire all’imbocco. Avanza con **W**, poi tieni premuto **Maiusc** per passare alla corsa. Il San Bernardo ti affianca quando c’è spazio. Con **C** puoi guidarlo e osservare il passaggio dal trotto al galoppo. Attiva l’audio con **B** per sentire il legno sotto i passi.
